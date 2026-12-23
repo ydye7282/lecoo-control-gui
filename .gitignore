@@ -1,0 +1,26 @@
+# Python 缓存与虚拟环境
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# 打包与发布产物（这些走 GitHub Releases 上传，不进源码分支）
+build/
+dist/
+release/
+Output/
+*.spec
+
+# 本地调试下载的第三方内核副本
+lecoo-control/
+
+# 编辑器与系统临时文件
+.vscode/
+.trae/
+.idea/
+*.log
+Thumbs.db
+Desktop.ini
+.DS_Store
