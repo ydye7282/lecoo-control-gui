@@ -19,7 +19,7 @@
 </p>
 
 <p>
-  <strong>English</strong> | <a href="README.md">简体中文</a> ·
+  <strong>English</strong> | <a href="README.md">简体中文</a> | <a href="README_RU.md">Русский</a> ·
   <a href="https://github.com/ydye7282/lecoo-control-gui/releases">Download Releases</a> ·
   <a href="https://github.com/LaVashikk/Lecoo-Control-Center">Upstream Kernel Repo</a>
 </p>
@@ -47,7 +47,9 @@
 
 ## Screenshots
 
-### Themes & Bilingual UI (Light / Dark × English / 简体中文)
+> **Screenshot Version Note**: The English and Chinese screenshots below were captured on `v1.0.0` (while the Russian theme previews are from `v1.1.0`). `v1.1.0` focuses on adding Russian localization and refining the installer/upgrade flow; core UI layouts and features remain consistent with the illustrations.
+
+### Themes & Multilingual UI (Light / Dark × English / 简体中文 / Русский)
 
 | English · Light | English · Dark |
 | :---: | :---: |
@@ -56,6 +58,10 @@
 | 简体中文 · 浅色 | 简体中文 · 深色 |
 | :---: | :---: |
 | ![Chinese Light](docs/screenshots/shared/zh-light.png) | ![Chinese Dark](docs/screenshots/shared/zh-dark.png) |
+
+| Русский · Светлая | Русский · Тёмная |
+| :---: | :---: |
+| ![Russian Light](docs/screenshots/shared/ru-light.png) | ![Russian Dark](docs/screenshots/shared/ru-dark.png) |
 
 ### Main Pages & System Tray
 
@@ -77,12 +83,12 @@
 
 - **Battery & FlexiCharger Protection**: Live charge ring, capacity, health, cycle count, voltage readout, and hardware charge-limit presets (40% / 60% / 80% / 95% / 100%).
 - **Power Source Automation**: Automatically applies your preferred performance profile, keyboard backlight level, and power LED ring state on AC/DC transitions, even while minimized to the system tray.
-- **Performance & Thermal**: Power mode switching, real-time temperature/fan telemetry, and manual fan control.
+- **Performance & Thermal**: Power mode switching, real-time temperature/fan telemetry, and independent manual CPU/GPU fan control with overheat protection.
 - **Lighting Control**: Keyboard backlight brightness and indicator/power LED ring settings.
 - **One-Click Kernel Management**: Built-in `lecoo-control` version check, optional GitHub mirror acceleration, and one-click download, install, upgrade, local cache reuse, and uninstall—no manual script wrangling required.
 - **UAC-Free Elevation & Autostart**: Hardware writes require administrator privileges. Deploy a Windows Task Scheduler entry in one click so both autostart and desktop shortcut launches run elevated seamlessly without repeated UAC prompts.
-- **Logs & Dual Terminal (Advanced Mode)**: The Logs & Terminal tab records every CLI call and supports exporting diagnostic reports. Unlocking **Advanced Mode** turns the log pane into an **in-app terminal** for direct `lecoo-ctrl` commands, alongside a button to launch an **external native system terminal window**.
-- **Clean UX & Safeguards**: Auto / Dark / Light themes, Chinese & English UI, global mouse-wheel protection against accidental dropdown/spinner edits, and a locked-by-default CLI path (`lecoo-ctrl`).
+- **Logs & Dual Terminal (Advanced Mode)**: The Logs & Terminal tab records every CLI call and supports exporting diagnostic reports. Unlocking **Advanced Mode** turns the log pane into an **in-app terminal** for direct `lecoo-ctrl` commands with **Dry Run simulation mode**, alongside a button to launch an **external native system terminal window**.
+- **Clean UX & Safeguards**: Auto / Dark / Light themes, English, Chinese & Russian UI, global mouse-wheel protection against accidental dropdown/spinner edits, and a locked-by-default CLI path (`lecoo-ctrl`).
 
 ---
 
@@ -98,8 +104,8 @@
 
 Download the latest release from [GitHub Releases](https://github.com/ydye7282/lecoo-control-gui/releases):
 
-1. **Portable**: Extract `LCC-GUI-v1.0.0-Windows-Portable.zip` to a fixed folder and run `LecooControlCenter.exe` (avoid moving the folder after deploying the UAC-free scheduled task, or redeploy it once moved).
-2. **Installer (EN / ZH-CN)**: Run `LCC-GUI-v1.0.0-Windows-Setup.exe` and follow the wizard.
+1. **Portable**: Extract `LCC-GUI-v1.1.0-Windows-Portable.zip` to a fixed folder and run `LecooControlCenter.exe` (avoid moving the folder after deploying the UAC-free scheduled task, or redeploy it once moved).
+2. **Installer (EN / ZH-CN / RU)**: Run `LCC-GUI-v1.1.0-Windows-Setup.exe` and follow the wizard—uses a fixed installation path and includes a standard Windows uninstaller entry.
 3. **Install Backend Kernel**: Open **Settings & Updates** inside the app to check for updates and download/install `lecoo-control` in one click.
 
 ---
@@ -163,7 +169,7 @@ Expand each section below for illustrated guides covering core setup and advance
 - **Zero GUI Telemetry & Respect for Upstream**: This GUI itself contains **no telemetry, analytics, or data collection of any kind**. Anonymous telemetry is a feature of the upstream [LaVashikk/Lecoo-Control-Center](https://github.com/LaVashikk/Lecoo-Control-Center) kernel (helping its author improve hardware compatibility). This GUI preserves the upstream author's default behavior without silently altering it; users who prefer to inspect or disable kernel telemetry can do so anytime via CLI in Advanced Mode.
 - **Lightweight Tray Footprint**: Auto-refresh intervals for Battery, Thermal, and Lighting can each be configured from `0` to `300` seconds (`0` disables automatic refresh, reading only when opening or switching to a tab). Switching tabs, minimizing, or closing to the system tray automatically pauses UI data updates so background CPU and memory usage stay minimal.
 - **`PowerModeUtility` Conflict Protection**: Automatically detects if the official `PowerModeUtility` is running and locks/skips power-profile writes during AC/DC transitions to avoid conflicting hardware writes, while keeping keyboard backlight and power LED ring automation active.
-- **Clean Removal**: Clicking **Revoke Administrator Privileges** removes both the scheduled elevation task and autostart registry entries; uninstalling the kernel cleans up its service deployment as well, leaving no leftover clutter.
+- **Clean Removal**: Clicking **Revoke Administrator Privileges** removes the Windows Scheduled Tasks for UAC-free elevation and autostart (optionally clearing saved registry preferences and desktop shortcuts as well); uninstalling the kernel cleans up its service deployment too, leaving no leftover clutter.
 
 ---
 
@@ -172,24 +178,33 @@ Expand each section below for illustrated guides covering core setup and advance
 Each release includes a single `SHA256SUMS.txt` containing the SHA-256 hashes for both the portable ZIP and installer EXE. Verify your download in PowerShell:
 
 ```powershell
-Get-FileHash .\LCC-GUI-v1.0.0-Windows-Portable.zip -Algorithm SHA256
+Get-FileHash .\LCC-GUI-v1.1.0-Windows-Portable.zip -Algorithm SHA256
 ```
+
+Compare the output `Hash` with the corresponding entry in `SHA256SUMS.txt`.
 
 ---
 
 ## Build from Source
 
 ```powershell
+# 1. Create and activate a virtual environment
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+
+# 2. Install dependencies
 pip install -r requirements.txt
+
+# 3. Run unit tests
 python -m unittest discover -v
+
+# 4. Launch the application
 python main.py
 
-# Build portable package & SHA256SUMS.txt
+# 5. Build portable ZIP & SHA256SUMS.txt (requires PyInstaller)
 python build_exe.py
 
-# (Optional) Refresh checksums after compiling installer.iss with Inno Setup 6
+# 6. (Optional) Refresh all checksums after compiling installer.iss with Inno Setup 6
 python build_exe.py --checksums
 ```
 

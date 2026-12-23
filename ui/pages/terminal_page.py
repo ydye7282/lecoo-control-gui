@@ -238,7 +238,7 @@ class TerminalPage(QWidget):
         cheat_v.setSpacing(6)
 
         last_cat = None
-        for cat_key, cmd_str, zh_desc, en_desc in COMMAND_CHEATSHEET:
+        for cat_key, cmd_str, zh_desc, en_desc, ru_desc in COMMAND_CHEATSHEET:
             if cat_key != last_cat:
                 last_cat = cat_key
                 cat_lbl = QLabel("")
@@ -263,7 +263,7 @@ class TerminalPage(QWidget):
             desc_lbl.setWordWrap(True)
             desc_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
             desc_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-            self._desc_labels.append((desc_lbl, zh_desc, en_desc))
+            self._desc_labels.append((desc_lbl, zh_desc, en_desc, ru_desc))
 
             iv.addWidget(cmd_lbl)
             iv.addWidget(desc_lbl)
@@ -400,8 +400,8 @@ class TerminalPage(QWidget):
 
         for lbl, cat_key in self._cat_labels:
             lbl.setText(tr(lang, cat_key))
-        for lbl, zh_d, en_d in self._desc_labels:
-            lbl.setText(zh_d if lang == "zh" else en_d)
+        for lbl, zh_d, en_d, ru_d in self._desc_labels:
+            lbl.setText(zh_d if lang == "zh" else (ru_d if lang == "ru" else en_d))
         for btn in self._cheat_buttons:
             btn.updateGeometry()
         self._cheat_inner.updateGeometry()

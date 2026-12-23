@@ -10,7 +10,7 @@ labels: bug
 ### 环境信息 / Environment
 - **笔记本型号 / Laptop Model**：（例如：Lecoo Pro 14 2025）
 - **Windows 版本 / OS Version**：（例如：Windows 11 24H2）
-- **GUI 版本与形态 / GUI Version**：（例如：v1.0.0 安装版 / 便携版）
+- **GUI 版本与形态 / GUI Version**：（例如：v1.1.0 安装版 / 便携版）
 - **lecoo-control 内核版本 / Kernel Version**：（在「设置与更新」页查看）
 
 ### 问题描述与复现步骤 / Description & Steps to Reproduce

@@ -91,8 +91,6 @@ class SettingsPage(QWidget):
 
         lang_frame = QFrame()
         lang_frame.setProperty("segmentBar", True)
-        lang_frame.setCursor(Qt.CursorShape.PointingHandCursor)
-        lang_frame.installEventFilter(self)
         self._lang_frame = lang_frame
 
         lang_h = QHBoxLayout(lang_frame)
@@ -103,21 +101,19 @@ class SettingsPage(QWidget):
         self.lang_group.setExclusive(True)
 
         self.btn_lang_zh = QPushButton("中文")
-        self.btn_lang_zh.setCheckable(True)
-        self.btn_lang_zh.setProperty("segmentBtn", True)
-        self.btn_lang_zh.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.btn_lang_zh.clicked.connect(self._toggle_language)
-
         self.btn_lang_en = QPushButton("EN")
-        self.btn_lang_en.setCheckable(True)
-        self.btn_lang_en.setProperty("segmentBtn", True)
-        self.btn_lang_en.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.btn_lang_en.clicked.connect(self._toggle_language)
-
-        self.lang_group.addButton(self.btn_lang_zh)
-        self.lang_group.addButton(self.btn_lang_en)
-        lang_h.addWidget(self.btn_lang_zh)
-        lang_h.addWidget(self.btn_lang_en)
+        self.btn_lang_ru = QPushButton("RU")
+        for btn, code in (
+            (self.btn_lang_zh, "zh"),
+            (self.btn_lang_en, "en"),
+            (self.btn_lang_ru, "ru"),
+        ):
+            btn.setCheckable(True)
+            btn.setProperty("segmentBtn", True)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _checked=False, c=code: self._select_language(c))
+            self.lang_group.addButton(btn)
+            lang_h.addWidget(btn)
 
         header.addLayout(title_col, 1)
         header.addWidget(lang_frame, alignment=Qt.AlignmentFlag.AlignTop)
@@ -608,18 +604,9 @@ class SettingsPage(QWidget):
         self.update_freq_combo.setEnabled(checked)
         self.auto_update_toggled.emit(checked)
 
-    def eventFilter(self, obj, event) -> bool:
-        if (
-            obj is self._lang_frame
-            and event.type() == QEvent.Type.MouseButtonPress
-            and event.button() == Qt.MouseButton.LeftButton
-        ):
-            self._toggle_language()
-            return True
-        return super().eventFilter(obj, event)
-
-    def _toggle_language(self) -> None:
-        self.language_selected.emit("en" if self._lang == "zh" else "zh")
+    def _select_language(self, lang: str) -> None:
+        if lang != self._lang:
+            self.language_selected.emit(lang)
 
     def _on_mirror_toggled(self, checked: bool) -> None:
         self.mirror_combo.setEnabled(checked)
@@ -723,12 +710,14 @@ class SettingsPage(QWidget):
 
     def apply_language(self, lang: str, has_release: bool) -> None:
         self._lang = lang
-        self.btn_lang_zh.blockSignals(True)
-        self.btn_lang_en.blockSignals(True)
-        self.btn_lang_zh.setChecked(lang == "zh")
-        self.btn_lang_en.setChecked(lang == "en")
-        self.btn_lang_zh.blockSignals(False)
-        self.btn_lang_en.blockSignals(False)
+        for btn, code in (
+            (self.btn_lang_zh, "zh"),
+            (self.btn_lang_en, "en"),
+            (self.btn_lang_ru, "ru"),
+        ):
+            btn.blockSignals(True)
+            btn.setChecked(lang == code)
+            btn.blockSignals(False)
 
         self.title_lbl.setText(tr(lang, "set_title"))
         self.sub_lbl.setText(tr(lang, "set_sub"))

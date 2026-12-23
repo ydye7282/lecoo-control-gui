@@ -381,11 +381,12 @@ class CliRunner(QObject):
         task = self._current
         if task and not task.silent:
             sec = max(1, round(task.timeout_ms / 1000.0))
-            msg = (
-                f"[TIMEOUT] 命令超过 {sec} 秒未响应，已安全终止。"
-                if self.lang == "zh"
-                else f"[TIMEOUT] Command did not respond within {sec}s and was terminated safely."
-            )
+            if self.lang == "zh":
+                msg = f"[TIMEOUT] 命令超过 {sec} 秒未响应，已安全终止。"
+            elif self.lang == "ru":
+                msg = f"[TIMEOUT] Команда не ответила за {sec} с и была безопасно прервана."
+            else:
+                msg = f"[TIMEOUT] Command did not respond within {sec}s and was terminated safely."
             self.log_emitted.emit(msg)
         self._proc.kill()
 
@@ -457,11 +458,12 @@ class CliRunner(QObject):
         final_code = -2 if self._timed_out else exit_code
 
         if final_code not in (0, -2) and not silent:
-            msg = (
-                f"[退出码 {final_code}] 命令未成功执行。"
-                if self.lang == "zh"
-                else f"[Exit code {final_code}] Command failed."
-            )
+            if self.lang == "zh":
+                msg = f"[退出码 {final_code}] 命令未成功执行。"
+            elif self.lang == "ru":
+                msg = f"[Код выхода {final_code}] Ошибка выполнения команды."
+            else:
+                msg = f"[Exit code {final_code}] Command failed."
             self.log_emitted.emit(msg)
 
         self._current = None
@@ -480,11 +482,12 @@ class CliRunner(QObject):
                 return
             silent = task.silent
             if not silent:
-                msg = (
-                    f"[启动失败] 找不到可执行文件 '{self._executable}'，请安装 lecoo-control 或检查路径配置。"
-                    if self.lang == "zh"
-                    else f"[Launch failed] Executable '{self._executable}' not found. Install lecoo-control or check CLI path."
-                )
+                if self.lang == "zh":
+                    msg = f"[启动失败] 找不到可执行文件 '{self._executable}'，请安装 lecoo-control 或检查路径配置。"
+                elif self.lang == "ru":
+                    msg = f"[Ошибка запуска] Исполняемый файл '{self._executable}' не найден. Установите lecoo-control или проверьте путь к CLI."
+                else:
+                    msg = f"[Launch failed] Executable '{self._executable}' not found. Install lecoo-control or check CLI path."
                 self.log_emitted.emit(msg)
             tag = task.tag
             self._current = None

@@ -602,17 +602,19 @@ class UpdateCheckWorker(DaemonWorkerBase):
             if self._is_cancelled():
                 return
             if e.code == 403:
-                msg = (
-                    "GitHub API 访问频率受限，可稍后再试、开启镜像或直接打开下载页。"
-                    if self.lang == "zh"
-                    else "GitHub API rate limit reached. Try again later, enable mirror, or open Releases page."
-                )
+                if self.lang == "zh":
+                    msg = "GitHub API 访问频率受限，可稍后再试、开启镜像或直接打开下载页。"
+                elif self.lang == "ru":
+                    msg = "Превышен лимит запросов GitHub API. Попробуйте позже, включите зеркало или откройте страницу релизов."
+                else:
+                    msg = "GitHub API rate limit reached. Try again later, enable mirror, or open Releases page."
             else:
-                msg = (
-                    f"检查更新失败（HTTP {e.code}），可尝试开启镜像加速或直接打开下载页。"
-                    if self.lang == "zh"
-                    else f"Update check failed (HTTP {e.code}). Try enabling mirror or open Releases."
-                )
+                if self.lang == "zh":
+                    msg = f"检查更新失败（HTTP {e.code}），可尝试开启镜像加速或直接打开下载页。"
+                elif self.lang == "ru":
+                    msg = f"Ошибка проверки обновлений (HTTP {e.code}). Попробуйте включить зеркало или открыть страницу релизов."
+                else:
+                    msg = f"Update check failed (HTTP {e.code}). Try enabling mirror or open Releases."
             self._active = False
             self._safe_emit(self.check_failed, msg, self.silent)
         except Exception:
@@ -623,6 +625,12 @@ class UpdateCheckWorker(DaemonWorkerBase):
                     "通过镜像与直连均无法连接 GitHub，请检查网络或更换镜像地址。"
                     if self.use_mirror
                     else "连接 GitHub 超时，建议勾选「开启 GitHub 镜像加速」后重试。"
+                )
+            elif self.lang == "ru":
+                msg = (
+                    "Не удалось подключиться к GitHub через зеркало и напрямую. Проверьте сеть или адрес зеркала."
+                    if self.use_mirror
+                    else "Превышено время ожидания GitHub. Попробуйте включить зеркало GitHub или открыть страницу релизов."
                 )
             else:
                 msg = (
@@ -660,11 +668,11 @@ class AssetDownloadWorker(DaemonWorkerBase):
         self.lang = lang
 
     def _cancelled_msg(self) -> str:
-        return (
-            "已取消下载并清理未完成的下载缓存（本地已有内核目录不受影响）。"
-            if self.lang == "zh"
-            else "Download cancelled and incomplete cache cleaned (local core folder untouched)."
-        )
+        if self.lang == "zh":
+            return "已取消下载并清理未完成的下载缓存（本地已有内核目录不受影响）。"
+        if self.lang == "ru":
+            return "Загрузка отменена, неполный кэш очищен (локальная папка ядра не затронута)."
+        return "Download cancelled and incomplete cache cleaned (local core folder untouched)."
 
     def _build_candidate_urls(self) -> list[str]:
         urls: list[str] = []
@@ -864,6 +872,11 @@ class AssetDownloadWorker(DaemonWorkerBase):
             msg = (
                 f"所有可用线路均下载失败（{last_err}）。已清理未完成的下载缓存，本地内核目录不受影响；"
                 "可检查网络/代理后点击「重试下载」，或点击「打开 GitHub 下载页」手动下载。"
+            )
+        elif self.lang == "ru":
+            msg = (
+                f"Загрузка не удалась по всем маршрутам ({last_err}). Неполный кэш очищен, локальная папка ядра не затронута. "
+                "Проверьте сеть/прокси и нажмите «Повторить» или откройте GitHub Releases."
             )
         else:
             msg = (

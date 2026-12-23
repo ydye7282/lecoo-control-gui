@@ -421,10 +421,12 @@ class BatteryPage(QWidget):
         if self._raw_voltage_main:
             sub = self._raw_voltage_sub
             if sub:
-                if self._lang == "en":
-                    sub = sub.replace("/节", "/cell")
+                if self._lang == "zh":
+                    sub = sub.replace("/cell", "/节").replace("/яч.", "/节")
+                elif self._lang == "ru":
+                    sub = sub.replace("/节", "/яч.").replace("/cell", "/яч.")
                 else:
-                    sub = sub.replace("/cell", "/节")
+                    sub = sub.replace("/节", "/cell").replace("/яч.", "/cell")
             self.tile_voltage.set_value(self._raw_voltage_main, sub)
 
         self._refresh_limit_tile()

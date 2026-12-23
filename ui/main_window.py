@@ -40,7 +40,7 @@ from core.cli_runner import (
     get_app_base_dir,
     parse_safe_cli_args,
 )
-from core.i18n import is_simplified_chinese_system, tr
+from core.i18n import SUPPORTED_LANGUAGES, detect_system_language, is_simplified_chinese_system, tr
 from core.updater import (
     DEFAULT_MIRRORS,
     DEFAULT_UPDATE_FREQ,
@@ -168,9 +168,9 @@ class MainWindow(QMainWindow):
         self._theme_mode: str = saved_theme if saved_theme in ("auto", "dark", "light") else "dark"
         self._theme: ThemePalette = self._resolve_palette(self._theme_mode)
 
-        default_lang = "zh" if self._is_zh_cn_system else "en"
+        default_lang = detect_system_language()
         saved_lang = str(self._settings.value("language", default_lang) or default_lang)
-        self._lang: str = saved_lang if saved_lang in ("zh", "en") else default_lang
+        self._lang: str = saved_lang if saved_lang in SUPPORTED_LANGUAGES else default_lang
 
         self._is_busy = False
         self._cli_found = False
@@ -1075,7 +1075,7 @@ class MainWindow(QMainWindow):
             self.update()
 
     def _apply_language(self, lang: str, save: bool = True) -> None:
-        self._lang = lang if lang in ("zh", "en") else "zh"
+        self._lang = lang if lang in SUPPORTED_LANGUAGES else "zh"
         self.runner.lang = self._lang
         if save:
             self._save_setting("language", self._lang, user_action=True)

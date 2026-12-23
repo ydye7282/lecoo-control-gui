@@ -5,7 +5,7 @@ import string
 import unittest
 
 from core.cli_runner import parse_safe_cli_args
-from core.i18n import COMMAND_CHEATSHEET, TRANSLATIONS, UPDATE_INTERVAL_OPTIONS
+from core.i18n import COMMAND_CHEATSHEET, SUPPORTED_LANGUAGES, TRANSLATIONS, UPDATE_INTERVAL_OPTIONS
 
 
 def _extract_placeholders(template: str) -> set[str]:
@@ -42,33 +42,42 @@ class TestSmokeAndI18n(unittest.TestCase):
             with self.subTest(module=mod_name):
                 importlib.import_module(mod_name)
 
-    def test_zh_and_en_keys_match_exactly(self) -> None:
+    def test_all_language_keys_match_exactly(self) -> None:
+        self.assertEqual(set(TRANSLATIONS.keys()), set(SUPPORTED_LANGUAGES))
         zh_keys = set(TRANSLATIONS["zh"].keys())
-        en_keys = set(TRANSLATIONS["en"].keys())
-        self.assertEqual(zh_keys - en_keys, set(), "存在仅在中文中定义的词条")
-        self.assertEqual(en_keys - zh_keys, set(), "存在仅在英文中定义的词条")
+        for lang in SUPPORTED_LANGUAGES:
+            if lang == "zh":
+                continue
+            lang_keys = set(TRANSLATIONS[lang].keys())
+            self.assertEqual(zh_keys - lang_keys, set(), f"存在在 {lang} 中缺失的词条")
+            self.assertEqual(lang_keys - zh_keys, set(), f"存在仅在 {lang} 中多余的词条")
 
     def test_i18n_values_non_empty_and_placeholders_aligned(self) -> None:
         for key, zh_val in TRANSLATIONS["zh"].items():
-            en_val = TRANSLATIONS["en"][key]
+            zh_ph = _extract_placeholders(zh_val)
             with self.subTest(key=key):
                 self.assertTrue(zh_val.strip(), f"zh[{key}] 为空")
-                self.assertTrue(en_val.strip(), f"en[{key}] 为空")
-                self.assertEqual(
-                    _extract_placeholders(zh_val),
-                    _extract_placeholders(en_val),
-                    f"词条 {key} 的中英文占位符不一致",
-                )
+                for lang in SUPPORTED_LANGUAGES:
+                    if lang == "zh":
+                        continue
+                    val = TRANSLATIONS[lang][key]
+                    self.assertTrue(val.strip(), f"{lang}[{key}] 为空")
+                    self.assertEqual(
+                        zh_ph,
+                        _extract_placeholders(val),
+                        f"词条 {key} 的 zh 与 {lang} 占位符不一致",
+                    )
 
     def test_cheatsheet_entries_valid_and_safe(self) -> None:
         for entry in COMMAND_CHEATSHEET:
-            self.assertEqual(len(entry), 4)
-            cat_key, cmd, zh_desc, en_desc = entry
+            self.assertEqual(len(entry), 5)
+            cat_key, cmd, zh_desc, en_desc, ru_desc = entry
             with self.subTest(cmd=cmd):
-                self.assertIn(cat_key, TRANSLATIONS["zh"])
-                self.assertIn(cat_key, TRANSLATIONS["en"])
+                for lang in SUPPORTED_LANGUAGES:
+                    self.assertIn(cat_key, TRANSLATIONS[lang])
                 self.assertTrue(zh_desc.strip())
                 self.assertTrue(en_desc.strip())
+                self.assertTrue(ru_desc.strip())
                 args, err_code, _detail = parse_safe_cli_args(cmd)
                 self.assertIsNone(err_code)
                 self.assertTrue(len(args) >= 1)
@@ -76,8 +85,8 @@ class TestSmokeAndI18n(unittest.TestCase):
     def test_update_interval_option_keys_exist(self) -> None:
         for fkey, days in UPDATE_INTERVAL_OPTIONS:
             self.assertGreaterEqual(days, 1)
-            self.assertIn(f"freq_{fkey}", TRANSLATIONS["zh"])
-            self.assertIn(f"freq_{fkey}", TRANSLATIONS["en"])
+            for lang in SUPPORTED_LANGUAGES:
+                self.assertIn(f"freq_{fkey}", TRANSLATIONS[lang])
 
 
 if __name__ == "__main__":
