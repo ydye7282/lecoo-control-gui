@@ -3,8 +3,8 @@ from __future__ import annotations
 import ctypes
 import sys
 
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QButtonGroup,
@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFrame,
-    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
     QLayout,
@@ -29,23 +28,136 @@ from PySide6.QtWidgets import (
 )
 
 
-from ui.styles import DARK_THEME, ThemePalette
+from ui.styles import DARK_THEME, LIGHT_THEME, ThemePalette
 
 
-def apply_windows_titlebar_theme(hwnd: int, is_dark: bool) -> None:
-    """在 Windows 10/11 上动态切换原生标题栏的深/浅色外观（同时用于主窗口与自定义弹窗）。"""
+class _MARGINS(ctypes.Structure):
+    _fields_ = [
+        ("cxLeftWidth", ctypes.c_int),
+        ("cxRightWidth", ctypes.c_int),
+        ("cyTopHeight", ctypes.c_int),
+        ("cyBottomHeight", ctypes.c_int),
+    ]
+
+
+def apply_windows_frameless_frame(hwnd: int) -> None:
+    """启用 Win32 原生无标题栏扩展帧：保留 Win11 圆角/阴影、贴边分屏与截图软件窗口识别。"""
     if sys.platform != "win32":
         return
     try:
         dwmapi = ctypes.windll.dwmapi
-        use_dark = ctypes.c_int(1 if is_dark else 0)
-        res = dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(use_dark), ctypes.sizeof(use_dark))
-        if res != 0:
-            dwmapi.DwmSetWindowAttribute(hwnd, 19, ctypes.byref(use_dark), ctypes.sizeof(use_dark))
-        SWP_FLAGS = 0x0002 | 0x0001 | 0x0004 | 0x0020
+        margins = _MARGINS(0, 0, 0, 1)
+        dwmapi.DwmExtendFrameIntoClientArea(hwnd, ctypes.byref(margins))
+        # DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2 (Windows 11)
+        corner_pref = ctypes.c_int(2)
+        dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(corner_pref), ctypes.sizeof(corner_pref))
+        SWP_FLAGS = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020
         ctypes.windll.user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, SWP_FLAGS)
     except Exception:
         pass
+
+
+def apply_windows_border_color(hwnd: int, color_hex: str) -> None:
+    """在 Windows 11 上同步 1px 原生窗口边框颜色，与当前深/浅色主题融为一体。"""
+    if sys.platform != "win32":
+        return
+    try:
+        c = QColor(color_hex)
+        if not c.isValid():
+            return
+        colorref = ctypes.c_uint32(c.red() | (c.green() << 8) | (c.blue() << 16))
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(
+            hwnd, 34, ctypes.byref(colorref), ctypes.sizeof(colorref)
+        )
+    except Exception:
+        pass
+
+
+def apply_windows_dialog_frame(hwnd: int, border_hex: str) -> None:
+    """为无边框弹窗启用 Win11 原生圆角与主题边框色。"""
+    if sys.platform != "win32":
+        return
+    try:
+        dwmapi = ctypes.windll.dwmapi
+        corner_pref = ctypes.c_int(2)
+        dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(corner_pref), ctypes.sizeof(corner_pref))
+        apply_windows_border_color(hwnd, border_hex)
+    except Exception:
+        pass
+
+
+def _center_dialog_on_parent(dialog: QDialog) -> None:
+    """按当前屏幕高 DPI 工作区精准居中弹窗，避免贴边或被任务栏遮挡。"""
+    parent = dialog.parentWidget()
+    screen = None
+    if parent is not None and parent.windowHandle() is not None:
+        screen = parent.windowHandle().screen()
+    if screen is None and dialog.windowHandle() is not None:
+        screen = dialog.windowHandle().screen()
+    if screen is None:
+        screen = QGuiApplication.primaryScreen()
+
+    avail = screen.availableGeometry() if screen is not None else None
+    if parent is not None and parent.isVisible() and not parent.isMinimized():
+        anchor = parent.frameGeometry().center()
+    elif avail is not None:
+        anchor = avail.center()
+    else:
+        return
+
+    x = anchor.x() - dialog.width() // 2
+    y = anchor.y() - dialog.height() // 2
+    if avail is not None:
+        margin = 8
+        max_x = max(avail.left() + margin, avail.right() - dialog.width() - margin)
+        max_y = max(avail.top() + margin, avail.bottom() - dialog.height() - margin)
+        x = max(avail.left() + margin, min(x, max_x))
+        y = max(avail.top() + margin, min(y, max_y))
+    dialog.move(x, y)
+
+
+class _DialogCloseButton(QPushButton):
+    """弹窗右上角极简矢量关闭按钮。"""
+
+    def __init__(self, is_dark: bool, parent: QWidget | None = None) -> None:
+        super().__init__("", parent)
+        self._theme = DARK_THEME if is_dark else LIGHT_THEME
+        self._hovered = False
+        self.setFixedSize(26, 26)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFlat(True)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; padding: 0px; }")
+
+    def enterEvent(self, event) -> None:
+        self._hovered = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        self._hovered = False
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        t = self._theme
+
+        if self.isDown() or self._hovered:
+            bg = QColor(255, 255, 255, 22 if self.isDown() else 14) if t.is_dark else QColor(0, 0, 0, 18 if self.isDown() else 10)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(bg)
+            painter.drawRoundedRect(QRectF(0.0, 0.0, float(self.width()), float(self.height())), 6.0, 6.0)
+
+        fg = QColor(t.text_primary) if (self._hovered or self.isDown()) else QColor(t.text_muted)
+        painter.setPen(QPen(fg, 1.35, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        cx = self.width() / 2.0
+        cy = self.height() / 2.0
+        r = 4.2
+        painter.drawLine(QPointF(cx - r, cy - r), QPointF(cx + r, cy + r))
+        painter.drawLine(QPointF(cx + r, cy - r), QPointF(cx - r, cy + r))
+        painter.end()
 
 
 def make_smooth_font(family: str, pt: float, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
@@ -54,17 +166,6 @@ def make_smooth_font(family: str, pt: float, weight: QFont.Weight = QFont.Weight
     f.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
     f.setStyleStrategy(QFont.StyleStrategy.PreferAntialias | QFont.StyleStrategy.PreferQuality)
     return f
-
-
-def _attach_soft_shadow(widget: QWidget) -> QGraphicsDropShadowEffect:
-    shadow = QGraphicsDropShadowEffect(widget)
-    shadow.setBlurRadius(18)
-    shadow.setOffset(0, 3)
-    shadow.setColor(QColor(15, 23, 42, 18))
-    shadow.setEnabled(False)
-    widget.setGraphicsEffect(shadow)
-    return shadow
-
 
 
 
@@ -207,11 +308,13 @@ class ModernDialog(QDialog):
         super().__init__(parent)
         self._is_dark = is_dark
         self._result_choice = "cancel"
+        self._drag_offset: QPoint | None = None
         self.setWindowTitle(title)
         self.setModal(True)
         self.setMinimumWidth(480 if extra_text else 440)
         self.setMaximumWidth(580 if extra_text else 520)
-        self.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)
+        self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+        self.setProperty("framelessDlg", True)
 
         smooth_body = make_smooth_font(font_family, 9.2, QFont.Weight.Normal)
         smooth_title = make_smooth_font(font_family, 11.5, QFont.Weight.Bold)
@@ -224,11 +327,18 @@ class ModernDialog(QDialog):
         layout.setContentsMargins(24, 22, 24, 20)
         layout.setSpacing(12)
 
+        title_row = QHBoxLayout()
+        title_row.setContentsMargins(0, 0, 0, 0)
+        title_row.setSpacing(10)
         title_lbl = QLabel(title)
         title_lbl.setProperty("dlgTitle", True)
         title_lbl.setFont(smooth_title)
         title_lbl.setWordWrap(True)
-        layout.addWidget(title_lbl)
+        btn_x = _DialogCloseButton(is_dark, self)
+        btn_x.clicked.connect(self.reject)
+        title_row.addWidget(title_lbl, 1)
+        title_row.addWidget(btn_x, alignment=Qt.AlignmentFlag.AlignTop)
+        layout.addLayout(title_row)
 
         if message:
             body_lbl = QLabel(message)
@@ -332,9 +442,32 @@ class ModernDialog(QDialog):
         self._result_choice = "extra"
         self.accept()
 
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._drag_offset is not None and (event.buttons() & Qt.MouseButton.LeftButton):
+            self.move(event.globalPosition().toPoint() - self._drag_offset)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_offset = None
+        super().mouseReleaseEvent(event)
+
     def showEvent(self, event) -> None:
         super().showEvent(event)
-        apply_windows_titlebar_theme(int(self.winId()), self._is_dark)
+        theme = DARK_THEME if self._is_dark else LIGHT_THEME
+        apply_windows_dialog_frame(int(self.winId()), theme.border_hover)
+        self.adjustSize()
+        _center_dialog_on_parent(self)
+        QTimer.singleShot(0, lambda: _center_dialog_on_parent(self))
 
     def run(self) -> tuple[bool, bool]:
         accepted = self.exec() == QDialog.DialogCode.Accepted
@@ -368,11 +501,12 @@ class BusyWaitDialog(QDialog):
         self._elapsed_fmt = elapsed_fmt
         self._elapsed_sec = 0
         self._allow_close = False
+        self._drag_offset: QPoint | None = None
 
         self.setWindowTitle(title)
         self.setWindowModality(Qt.WindowModality.WindowModal)
-        self.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)
-        self.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
+        self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+        self.setProperty("framelessDlg", True)
 
         smooth_title = make_smooth_font(font_family, 11.5, QFont.Weight.Bold)
         smooth_body = make_smooth_font(font_family, 9.2, QFont.Weight.Normal)
@@ -426,10 +560,7 @@ class BusyWaitDialog(QDialog):
         self._update_elapsed_text()
 
     def _recenter_on_parent(self) -> None:
-        parent = self.parentWidget()
-        if parent is not None:
-            center = parent.frameGeometry().center()
-            self.move(center.x() - self.width() // 2, center.y() - self.height() // 2)
+        _center_dialog_on_parent(self)
 
     def _fit_size(self) -> None:
         self._title_lbl.adjustSize()
@@ -476,10 +607,31 @@ class BusyWaitDialog(QDialog):
         self._timer.stop()
         super().closeEvent(event)
 
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._drag_offset is not None and (event.buttons() & Qt.MouseButton.LeftButton):
+            self.move(event.globalPosition().toPoint() - self._drag_offset)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_offset = None
+        super().mouseReleaseEvent(event)
+
     def showEvent(self, event) -> None:
         super().showEvent(event)
-        apply_windows_titlebar_theme(int(self.winId()), self._is_dark)
+        theme = DARK_THEME if self._is_dark else LIGHT_THEME
+        apply_windows_dialog_frame(int(self.winId()), theme.border_hover)
         self._recenter_on_parent()
+        QTimer.singleShot(0, self._recenter_on_parent)
 
 
 class CommandLineEdit(QLineEdit):
@@ -598,14 +750,9 @@ class BatteryRingWidget(QWidget):
 class SurfaceCard(QFrame):
     """通用圆角内容卡片容器。"""
 
-    def __init__(self, parent: QWidget | None = None, elevated: bool = True) -> None:
+    def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setProperty("surface", True)
-        self._shadow = _attach_soft_shadow(self) if elevated else None
-
-    def set_elevation(self, enabled: bool) -> None:
-        if self._shadow is not None:
-            self._shadow.setEnabled(enabled)
 
 
 class MetricTile(QFrame):
@@ -667,7 +814,6 @@ class OptionCard(QPushButton):
         self.setProperty("locked", False)
         self.setMinimumHeight(84)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        self._shadow = None if nested else _attach_soft_shadow(self)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 12, 16, 12)
@@ -768,9 +914,6 @@ class OptionCard(QPushButton):
             w.style().polish(w)
             w.update()
 
-    def set_elevation(self, enabled: bool) -> None:
-        if self._shadow is not None:
-            self._shadow.setEnabled(enabled)
 
 
 class FanControlRow(QFrame):
@@ -910,3 +1053,132 @@ class FanControlRow(QFrame):
             btn.blockSignals(False)
         self._on_value_changed(max(0, min(255, pwm)))
         self._set_manual_controls_enabled(safe_mode == "custom")
+
+
+class _TitleBarButton(QPushButton):
+    """矢量自绘 Windows 11 风格窗口控制按钮（最小化 / 最大化还原 / 关闭）。"""
+
+    def __init__(self, kind: str, parent: QWidget | None = None) -> None:
+        super().__init__("", parent)
+        self._kind = kind
+        self._maximized = False
+        self._theme: ThemePalette = DARK_THEME
+        self._hovered = False
+        self.setFixedSize(46, 34)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setCursor(Qt.CursorShape.ArrowCursor)
+        self.setFlat(True)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; padding: 0px; }")
+
+    def apply_theme(self, theme: ThemePalette) -> None:
+        self._theme = theme
+        self.update()
+
+    def set_maximized(self, maximized: bool) -> None:
+        if self._maximized != maximized:
+            self._maximized = maximized
+            self.update()
+
+    def enterEvent(self, event) -> None:
+        self._hovered = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        self._hovered = False
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w = float(self.width())
+        h = float(self.height())
+        t = self._theme
+
+        bg: QColor | None = None
+        if self._kind == "close":
+            if self.isDown():
+                bg = QColor("#B32618")
+            elif self._hovered:
+                bg = QColor("#C42B1C")
+            fg = QColor("#FFFFFF") if (self._hovered or self.isDown()) else QColor(t.text_secondary)
+        else:
+            if self.isDown():
+                bg = QColor(255, 255, 255, 26) if t.is_dark else QColor(0, 0, 0, 22)
+            elif self._hovered:
+                bg = QColor(255, 255, 255, 16) if t.is_dark else QColor(0, 0, 0, 13)
+            fg = QColor(t.text_primary) if (self._hovered or self.isDown()) else QColor(t.text_secondary)
+
+        if bg is not None:
+            painter.fillRect(self.rect(), bg)
+
+        cx = w / 2.0
+        cy = h / 2.0
+        pen = QPen(fg, 1.15, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.MiterJoin)
+        painter.setPen(pen)
+
+        if self._kind == "min":
+            painter.drawLine(QPointF(cx - 5.0, cy), QPointF(cx + 5.0, cy))
+        elif self._kind == "max":
+            if self._maximized:
+                painter.drawRect(QRectF(cx - 4.5, cy - 2.5, 7.2, 7.2))
+                path = QPainterPath()
+                path.moveTo(cx - 2.5, cy - 2.5)
+                path.lineTo(cx - 2.5, cy - 4.5)
+                path.lineTo(cx + 4.7, cy - 4.5)
+                path.lineTo(cx + 4.7, cy + 2.7)
+                path.lineTo(cx + 2.7, cy + 2.7)
+                painter.drawPath(path)
+            else:
+                painter.drawRect(QRectF(cx - 4.5, cy - 4.5, 9.0, 9.0))
+        elif self._kind == "close":
+            r = 4.4
+            painter.drawLine(QPointF(cx - r, cy - r), QPointF(cx + r, cy + r))
+            painter.drawLine(QPointF(cx + r, cy - r), QPointF(cx - r, cy + r))
+
+        painter.end()
+
+
+class WindowTitleBar(QFrame):
+    """极简无边框窗口顶部拖拽条与右上角控制按钮。"""
+
+    minimize_requested = Signal()
+    maximize_toggle_requested = Signal()
+    close_requested = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("customTitleBar")
+        self.setFixedHeight(34)
+
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+        row.addStretch(1)
+
+        self.btn_min = _TitleBarButton("min", self)
+        self.btn_max = _TitleBarButton("max", self)
+        self.btn_close = _TitleBarButton("close", self)
+
+        self.btn_min.clicked.connect(self.minimize_requested.emit)
+        self.btn_max.clicked.connect(self.maximize_toggle_requested.emit)
+        self.btn_close.clicked.connect(self.close_requested.emit)
+
+        row.addWidget(self.btn_min)
+        row.addWidget(self.btn_max)
+        row.addWidget(self.btn_close)
+
+    def apply_theme(self, theme: ThemePalette) -> None:
+        self.btn_min.apply_theme(theme)
+        self.btn_max.apply_theme(theme)
+        self.btn_close.apply_theme(theme)
+
+    def set_maximized(self, maximized: bool) -> None:
+        self.btn_max.set_maximized(maximized)
+
+    def is_drag_point(self, local_pos: QPoint) -> bool:
+        for btn in (self.btn_min, self.btn_max, self.btn_close):
+            if btn.geometry().contains(local_pos):
+                return False
+        return True

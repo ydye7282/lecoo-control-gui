@@ -66,10 +66,6 @@ class SingleInstanceGuard:
             pass
         return False
 
-    def reacquire(self) -> bool:
-        """提权重启失败时重新拿回单实例互斥锁，防止后续允许重复启动。"""
-        return self._acquire_mutex()
-
     def notify_existing_instance(self) -> None:
         if sys.platform != "win32" or not self.wake_msg_id:
             return
@@ -125,7 +121,7 @@ def select_essential_font_files(font_dir: Path) -> list[Path]:
 
 
 def load_bundled_harmony_font() -> str:
-    font_dir = get_resource_root() / "HarmonyOS_Sans_SC"
+    font_dir = get_resource_root() / "assets" / "fonts"
     loaded_families: list[str] = []
 
     if font_dir.is_dir():
@@ -221,8 +217,6 @@ def main() -> None:
         debug_dry_run="--dry-run" in sys.argv,
         disable_thermal_guard="--no-thermal-guard" in sys.argv,
         wake_msg_id=guard.wake_msg_id,
-        release_mutex_cb=guard.release,
-        reacquire_mutex_cb=guard.reacquire,
     )
     trimmer = TrayMemoryTrimmer(window)
     window.installEventFilter(trimmer)

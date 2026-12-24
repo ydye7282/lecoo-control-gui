@@ -6,7 +6,6 @@ from unittest.mock import patch
 from core.cli_runner import (
     clean_executable_input,
     detect_dangerous_fan_pwm,
-    is_permission_error,
     parse_safe_cli_args,
 )
 from core.parsers import (
@@ -110,11 +109,6 @@ class TestCliSecurityAndRouting(unittest.TestCase):
         self.assertEqual(detect_dangerous_fan_pwm(["fan", "gpu", "custom", "75"]), ("GPU", 75))
         self.assertIsNone(detect_dangerous_fan_pwm(["fan", "cpu", "custom", "76"]))
         self.assertIsNone(detect_dangerous_fan_pwm(["fan", "cpu", "auto"]))
-
-    def test_is_permission_error(self) -> None:
-        self.assertTrue(is_permission_error("Access is denied (os error 5)"))
-        self.assertTrue(is_permission_error("", "权限不足，请以管理员身份运行"))
-        self.assertFalse(is_permission_error("Device not ready"))
 
     def test_classify_terminal_command_tag(self) -> None:
         classify = HardwareController.classify_terminal_command_tag

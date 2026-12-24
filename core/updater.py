@@ -113,10 +113,8 @@ def should_auto_check(
     enabled: bool,
     freq_key: str,
     last_checked_ts: float,
-    is_startup: bool = True,
 ) -> bool:
     """按本地自然日判断是否达到自动检查更新周期（跨关机/重启生效）。"""
-    _ = is_startup
     if not enabled:
         return False
     days = _FREQ_DAYS.get(freq_key, 30)
@@ -505,7 +503,7 @@ def _fetch_via_mirror_html(mirror: str) -> ReleaseInfo:
             fname = h.rsplit("/", 1)[-1]
             low = fname.lower()
             if (is_win and "windows" in low and low.endswith(".zip")) or (
-                not is_win and "linux" in low and (lower.endswith(".tar.gz") or lower.endswith(".tgz"))
+                not is_win and "linux" in low and (low.endswith(".tar.gz") or low.endswith(".tgz"))
             ):
                 asset_name = fname
                 asset_url = f"https://github.com{h}"

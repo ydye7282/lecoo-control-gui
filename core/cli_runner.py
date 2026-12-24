@@ -190,24 +190,6 @@ def detect_dangerous_fan_pwm(args: list[str]) -> tuple[str, int] | None:
     return None
 
 
-def is_permission_error(stderr_text: str, stdout_text: str = "") -> bool:
-    combined = f"{stderr_text}\n{stdout_text}".lower()
-    patterns = (
-        "access is denied",
-        "permission denied",
-        "requires elevation",
-        "administrator",
-        "privilege",
-        "os error 5",
-        "error 5",
-        "拒绝访问",
-        "权限不足",
-        "需要管理员",
-        "提权",
-    )
-    return any(p in combined for p in patterns)
-
-
 class CliRunner(QObject):
     """基于 QProcess 的异步串行命令执行器：自动路径探测、无 Shell 防注入、防重入调度、增量解码与可配超时熔断。"""
 

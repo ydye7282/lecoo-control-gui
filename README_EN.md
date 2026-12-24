@@ -20,7 +20,7 @@
 
 <p>
   <strong>English</strong> | <a href="README.md">简体中文</a> | <a href="README_RU.md">Русский</a> ·
-  <a href="https://github.com/ydye7282/lecoo-control-gui/releases">Download Releases</a> ·
+  <a href="https://github.com/ydye7282/lecoo-control-gui/releases/latest">Download Latest</a> ·
   <a href="https://github.com/LaVashikk/Lecoo-Control-Center">Upstream Kernel Repo</a>
 </p>
 
@@ -35,84 +35,98 @@
 
 - [Screenshots](#screenshots)
 - [Features](#features)
-- [Installation & First-Time Setup](#installation--first-time-setup)
+- [Quick Start](#quick-start)
 - [Step-by-Step Walkthroughs](#step-by-step-walkthroughs)
-- [Architecture & Safety Boundaries](#architecture--safety-boundaries)
-- [Checksum Verification (SHA-256)](#checksum-verification-sha-256)
+- [Safety & Runtime Architecture](#safety--runtime-architecture)
 - [Build from Source](#build-from-source)
+- [Changelog](#changelog)
 - [Disclaimer](#disclaimer)
 - [License, Font Notice & Credits](#license-font-notice--credits)
+
+> **What's New (`v1.2.0`)**: Refactored to run under standard user privileges, introduced a Windows 11-style frameless window, and redesigned the Battery and Settings pages. [View full changelog →](#changelog)
 
 ---
 
 ## Screenshots
 
-> **Screenshot Version Note**: The English and Chinese screenshots below were captured on `v1.0.0` (while the Russian theme previews are from `v1.1.0`). `v1.1.0` focuses on adding Russian localization and refining the installer/upgrade flow; core UI layouts and features remain consistent with the illustrations.
+### Themes (Light / Dark)
 
-### Themes & Multilingual UI (Light / Dark × English / 简体中文 / Русский)
-
-| English · Light | English · Dark |
+| Light Mode | Dark Mode |
 | :---: | :---: |
 | ![English Light](docs/screenshots/shared/en-light.png) | ![English Dark](docs/screenshots/shared/en-dark.png) |
 
-| 简体中文 · 浅色 | 简体中文 · 深色 |
-| :---: | :---: |
-| ![Chinese Light](docs/screenshots/shared/zh-light.png) | ![Chinese Dark](docs/screenshots/shared/zh-dark.png) |
+### Main Pages
 
-| Русский · Светлая | Русский · Тёмная |
-| :---: | :---: |
-| ![Russian Light](docs/screenshots/shared/ru-light.png) | ![Russian Dark](docs/screenshots/shared/ru-dark.png) |
-
-### Main Pages & System Tray
-
-| Battery & FlexiCharger | Performance & Thermal |
+| Battery, FlexiCharger & AC/DC Automation | Performance & Thermal |
 | :---: | :---: |
 | ![Battery](docs/screenshots/en/pages/01-battery_en.png) | ![Thermal](docs/screenshots/en/pages/02-thermal_en.png) |
 
-| Lighting & AC/DC Automation | Settings & Kernel Manager |
+| Lighting Control | Settings & Kernel Manager |
 | :---: | :---: |
 | ![Lighting](docs/screenshots/en/pages/03-lighting_en.png) | ![Settings](docs/screenshots/en/pages/04-settings_en.png) |
 
-| Logs & Terminal | System Tray Menu |
-| :---: | :---: |
-| ![Terminal](docs/screenshots/en/pages/05-terminal_en.png) | ![Tray Menu](docs/screenshots/en/extras/tray-menu_en.png) |
+| Logs & Terminal |
+| :---: |
+| ![Terminal](docs/screenshots/en/pages/05-terminal_en.png) |
 
 ---
 
 ## Features
 
-- **Battery & FlexiCharger Protection**: Live charge ring, capacity, health, cycle count, voltage readout, and hardware charge-limit presets (40% / 60% / 80% / 95% / 100%).
-- **Power Source Automation**: Automatically applies your preferred performance profile, keyboard backlight level, and power LED ring state on AC/DC transitions, even while minimized to the system tray.
-- **Performance & Thermal**: Power mode switching, real-time temperature/fan telemetry, and independent manual CPU/GPU fan control with overheat protection.
-- **Lighting Control**: Keyboard backlight brightness and indicator/power LED ring settings.
-- **One-Click Kernel Management**: Built-in `lecoo-control` version check, optional GitHub mirror acceleration, and one-click download, install, upgrade, local cache reuse, and uninstall—no manual script wrangling required.
-- **UAC-Free Elevation & Autostart**: Hardware writes require administrator privileges. Deploy a Windows Task Scheduler entry in one click so both autostart and desktop shortcut launches run elevated seamlessly without repeated UAC prompts.
-- **Logs & Dual Terminal (Advanced Mode)**: The Logs & Terminal tab records every CLI call and supports exporting diagnostic reports. Unlocking **Advanced Mode** turns the log pane into an **in-app terminal** for direct `lecoo-ctrl` commands with **Dry Run simulation mode**, alongside a button to launch an **external native system terminal window**.
-- **Clean UX & Safeguards**: Auto / Dark / Light themes, English, Chinese & Russian UI, global mouse-wheel protection against accidental dropdown/spinner edits, and a locked-by-default CLI path (`lecoo-ctrl`).
+### Hardware Control & Automation
+
+- **Battery & FlexiCharger Protection**: Live charge ring, capacity, health, cycle count, and real-time voltage readout; five hardware charge-limit presets (40% / 60% / 80% / 95% / 100%).
+- **Power Source Automation**: Integrated into the Battery page—automatically applies your preferred power profile, keyboard backlight level, and power LED ring state on AC/DC transitions, even while minimized to the system tray.
+- **Performance & Thermal**: Syncs EC power / TDP profiles (linked with `Fn+Q`), monitors live CPU / chassis temperatures and dual-fan RPM, and supports independent manual CPU / GPU fan PWM control.
+- **Lighting Control**: Four-level keyboard backlight presets and power LED ring modes, with experimental breathing, sleep-mode, and flash preview effects unlocked in Advanced Mode.
+
+### Kernel Management & Diagnostic Terminal
+
+- **One-Click Kernel Manager**: Built-in `lecoo-control` version checks and update notifications, silent background install/upgrade, local core folder reuse, and clean one-click uninstall. Also includes optional **GitHub mirror acceleration** (intended for users in Mainland China or regions with slow GitHub access and enabled by default on Simplified Chinese systems; users elsewhere can leave it off and connect directly).
+- **Logs & Dual Terminal (Advanced Mode)**: Read-only execution logs with copy and one-click diagnostic report export by default; unlocking **Advanced Mode** enables in-app `lecoo-ctrl` CLI input, **Dry Run simulation mode**, and an **external system terminal** (auto-exits after 15 min idle or minimizing to tray, with an optional per-session lock).
+
+### Desktop Experience & Safeguards
+
+- **Modern Frameless Window**: Minimal custom title bar retaining native Windows 11 rounded corners, theme-matched 1px border, Aero Snap support, and DPI-adaptive window sizing.
+- **Themes & Multilingual UI**: Auto / Dark / Light themes (with automatic taskbar-aware tray icon contrast) and live switching across English, 简体中文, and Русский.
+- **Autostart & Mistouch Protection**: Standard user logon autostart with silent start-to-tray option; global mouse-wheel protection against accidental dropdown, spinner, or slider edits; CLI path locked to `lecoo-ctrl` by default.
 
 ---
 
-## Installation & First-Time Setup
+## Quick Start
 
 ### Requirements
 
 - Windows 10 / Windows 11 (x64)
 - Lecoo laptop model supported by [LaVashikk/Lecoo-Control-Center](https://github.com/LaVashikk/Lecoo-Control-Center)
-- Administrator privileges for EC writes (one-click UAC-free task deployment available in Settings)
+- Standard user privileges for everyday use (Administrator approval / UAC is needed only when installing, upgrading, or uninstalling the `lecoo-control` core service)
 
-### Downloads & Setup
+### Download & Setup
 
-Download the latest release from [GitHub Releases](https://github.com/ydye7282/lecoo-control-gui/releases):
+> [!WARNING]
+> **Version Notice**: Please download the latest **`v1.2.0`** (or newer) release. Earlier versions (`v1.0.0` / `v1.1.0`) contain major functional flaws and require administrator privileges to function properly, carrying higher risk. They are kept for archival purposes only and are **strongly not recommended**.
 
-1. **Portable**: Extract `LCC-GUI-v1.1.0-Windows-Portable.zip` to a fixed folder and run `LecooControlCenter.exe` (avoid moving the folder after deploying the UAC-free scheduled task, or redeploy it once moved).
-2. **Installer (EN / ZH-CN / RU)**: Run `LCC-GUI-v1.1.0-Windows-Setup.exe` and follow the wizard—uses a fixed installation path and includes a standard Windows uninstaller entry.
-3. **Install Backend Kernel**: Open **Settings & Updates** inside the app to check for updates and download/install `lecoo-control` in one click.
+Go to the **[GitHub Releases latest page](https://github.com/ydye7282/lecoo-control-gui/releases/latest)** and pick either build under `Assets` at the bottom:
+
+1. **Portable**: Download `LCC-GUI-v1.2.0-Windows-Portable.zip`, extract, and run `LecooControlCenter.exe` (if you move the folder after enabling "Start at logon", toggle autostart off and on once in Settings to update the path).
+2. **Installer (EN / ZH-CN / RU)**: Download `LCC-GUI-v1.2.0-Windows-Setup.exe` and follow the wizard—includes a standard Windows uninstaller entry.
+3. **Install Backend Kernel**: Click the setup banner at the top (or open **Settings & Updates**) to download and silently install `lecoo-control` in one click (GitHub Mirror is only recommended for users in Mainland China or regions with slow GitHub access; users elsewhere can leave it disabled); the GUI connects automatically once installed.
+
+### Checksum Verification (SHA-256)
+
+Each release includes a `SHA256SUMS.txt` file containing the SHA-256 hashes for both the portable ZIP and installer EXE. Verify your download in PowerShell:
+
+```powershell
+Get-FileHash .\LCC-GUI-v1.2.0-Windows-Portable.zip -Algorithm SHA256
+```
+
+Compare the output `Hash` with the corresponding entry in `SHA256SUMS.txt`.
 
 ---
 
 ## Step-by-Step Walkthroughs
 
-Expand each section below for illustrated guides covering core setup and advanced features.
+Expand each section below for illustrated guides covering core workflows.
 
 ### 1. One-Click `lecoo-control` Kernel Install & Update
 
@@ -120,68 +134,40 @@ Expand each section below for illustrated guides covering core setup and advance
 <summary><b>Click to expand: 4-step visual guide</b></summary>
 <br>
 
-| 1. Check Kernel Version | 2. Optional GitHub Mirror |
+| 1. Check Kernel Version | 2. Confirm One-Click Install |
 | :---: | :---: |
-| ![Check Kernel Version](docs/screenshots/en/kernel-update/01-check-version_en.png) | ![Optional GitHub Mirror](docs/screenshots/en/kernel-update/02-mirror-option_en.png) |
+| ![Check Kernel Version](docs/screenshots/en/kernel-update/01-check-version_en.png) | ![Confirm One-Click Install](docs/screenshots/en/kernel-update/02-mirror-option_en.png) |
 
-| 3. Download & Deploy | 4. Installed & Verified |
+| 3. Download & Deploy | 4. Installed & Connected |
 | :---: | :---: |
-| ![Download & Deploy](docs/screenshots/en/kernel-update/03-downloading_en.png) | ![Installed & Verified](docs/screenshots/en/kernel-update/04-installed-done_en.png) |
+| ![Download & Deploy](docs/screenshots/en/kernel-update/03-downloading_en.png) | ![Installed & Connected](docs/screenshots/en/kernel-update/04-installed-done_en.png) |
 
 </details>
 
-### 2. UAC-Free Admin Elevation Setup
+### 2. Diagnostic Logs & Advanced Terminal
 
 <details>
-<summary><b>Click to expand: 4-step visual guide</b></summary>
-<br>
-
-| 1. Initial Privilege Status | 2. Deploy Scheduled Task |
-| :---: | :---: |
-| ![Initial Privilege Status](docs/screenshots/en/uac-admin/01-normal-status_en.png) | ![Deploy Scheduled Task](docs/screenshots/en/uac-admin/02-deploy-action_en.png) |
-
-| 3. Elevated Mode Active | 4. Task Scheduler Verification |
-| :---: | :---: |
-| ![Elevated Mode Active](docs/screenshots/en/uac-admin/03-elevated-active_en.png) | ![Task Scheduler Verification](docs/screenshots/en/uac-admin/04-task-scheduler_en.png) |
-
-</details>
-
-### 3. Diagnostic Logs & Dual Terminal Mode
-
-<details>
-<summary><b>Click to expand: 4-step visual guide</b></summary>
+<summary><b>Click to expand: 3-step visual guide</b></summary>
 <br>
 
 | 1. Read-Only Logs & Export | 2. Unlock Advanced Mode |
 | :---: | :---: |
 | ![Read-Only Logs & Export](docs/screenshots/en/terminal-logs/01-readonly-export_en.png) | ![Unlock Advanced Mode](docs/screenshots/en/terminal-logs/02-unlock-advanced_en.png) |
 
-| 3. Built-in Terminal | 4. External Command Prompt (CMD) |
-| :---: | :---: |
-| ![Built-in Terminal](docs/screenshots/en/terminal-logs/03-builtin-terminal_en.png) | ![External Command Prompt](docs/screenshots/en/terminal-logs/04-external-cmd_en.png) |
+| 3. Built-in Terminal (Also Unlocks Dry Run & External Terminal) |
+| :---: |
+| ![Built-in Terminal](docs/screenshots/en/terminal-logs/03-builtin-terminal_en.png) |
 
 </details>
 
 ---
 
-## Architecture & Safety Boundaries
+## Safety & Runtime Architecture
 
-- **Zero GUI Telemetry & Respect for Upstream**: This GUI itself contains **no telemetry, analytics, or data collection of any kind**. Anonymous telemetry is a feature of the upstream [LaVashikk/Lecoo-Control-Center](https://github.com/LaVashikk/Lecoo-Control-Center) kernel (helping its author improve hardware compatibility). This GUI preserves the upstream author's default behavior without silently altering it; users who prefer to inspect or disable kernel telemetry can do so anytime via CLI in Advanced Mode.
-- **Lightweight Tray Footprint**: Auto-refresh intervals for Battery, Thermal, and Lighting can each be configured from `0` to `300` seconds (`0` disables automatic refresh, reading only when opening or switching to a tab). Switching tabs, minimizing, or closing to the system tray automatically pauses UI data updates so background CPU and memory usage stay minimal.
-- **`PowerModeUtility` Conflict Protection**: Automatically detects if the official `PowerModeUtility` is running and locks/skips power-profile writes during AC/DC transitions to avoid conflicting hardware writes, while keeping keyboard backlight and power LED ring automation active.
-- **Clean Removal**: Clicking **Revoke Administrator Privileges** removes the Windows Scheduled Tasks for UAC-free elevation and autostart (optionally clearing saved registry preferences and desktop shortcuts as well); uninstalling the kernel cleans up its service deployment too, leaving no leftover clutter.
-
----
-
-## Checksum Verification (SHA-256)
-
-Each release includes a single `SHA256SUMS.txt` containing the SHA-256 hashes for both the portable ZIP and installer EXE. Verify your download in PowerShell:
-
-```powershell
-Get-FileHash .\LCC-GUI-v1.1.0-Windows-Portable.zip -Algorithm SHA256
-```
-
-Compare the output `Hash` with the corresponding entry in `SHA256SUMS.txt`.
+- **Fan Overheat & Stall Safeguards**: Setting fan speed below 30% (PWM < 76) requires Advanced Mode plus confirmation; a background thermal watchdog monitors CPU temperature and automatically wakes fans and restores EC Auto if CPU stays ≥90°C; stalled or low-speed fans receive a kickstart PWM pulse before switching back to EC Auto; quitting while low-speed manual fans are active prompts you to restore Auto first.
+- **`PowerModeUtility` Conflict Protection**: Automatically detects if the official `PowerModeUtility` is running and locks power-profile controls (and skips profile writes during AC/DC automation) to prevent conflicting writes, while keeping keyboard backlight and LED ring automation active.
+- **Lightweight Tray Footprint**: Auto-refresh intervals for Battery, Thermal, and Lighting are independently configurable from `0` to `300` seconds (`0` disables periodic polling while still syncing on open or tab switch). Switching tabs, minimizing, or closing to tray pauses polling and trims working-set memory.
+- **Zero GUI Telemetry & Clean Removal**: **This GUI itself contains no telemetry, analytics, or data collection of any kind.** Anonymous telemetry belongs strictly to the upstream `lecoo-control` kernel, whose default behavior this GUI respects without tampering (users can toggle it anytime via CLI in Advanced Mode). The GUI runs under standard user privileges without creating elevated Scheduled Tasks; uninstalling the setup build cleans up autostart entries and desktop shortcuts (and optionally removes saved preferences), and the core service can be uninstalled cleanly in one click from Settings.
 
 ---
 
@@ -210,6 +196,26 @@ python build_exe.py --checksums
 
 ---
 
+## Changelog
+
+### `v1.2.0` (Recommended)
+
+- **Privilege Architecture Overhaul**: Removed elevated Scheduled Tasks and UAC-elevation workflows; daily operation, hardware control, and logon autostart now run strictly under standard user privileges.
+- **Frameless Window Redesign**: Added a custom minimal title bar with native Windows 11 rounded corners, theme-matched 1px border, Aero Snap support, and DPI-adaptive initial sizing.
+- **UI & Layout Refinements**: Reorganized the Battery page with card containers and integrated AC/DC power automation; consolidated startup/tray controls into the kernel card on Settings with a new GUI version badge.
+- **Bug Fixes & Installer Cleanup**: Fixed missed backlight pill updates on Battery page auto-refresh and localized `sc query` output decoding; installer now also cleans up the current-user autostart registry entry on uninstall.
+
+<details>
+<summary><b>Older Releases (Archival only — major functional flaws & requires admin rights; strongly not recommended)</b></summary>
+<br>
+
+- **`v1.1.0`** *(Archival · Not recommended)*: Added Russian localization, multilingual installer wizard, and kernel install/upgrade refinements.
+- **`v1.0.0`** *(Archival · Not recommended)*: Initial release with Battery/FlexiCharger, Thermal/Fan control, Lighting, AC/DC automation, one-click kernel manager, and Logs/Dual Terminal.
+
+</details>
+
+---
+
 ## Disclaimer
 
 Please read the following risk notice and liability boundary carefully before using this software:
@@ -224,5 +230,5 @@ Please read the following risk notice and liability boundary carefully before us
 
 - **License**: Licensed under the [MIT License](LICENSE).
 - **Upstream Kernel**: Powered by **[LaVashikk/Lecoo-Control-Center](https://github.com/LaVashikk/Lecoo-Control-Center)**. Many thanks to the upstream author for reverse-engineering, maintaining, and open-sourcing Lecoo EC control.
-- **Font Notice**: Bundles **HarmonyOS Sans SC**, copyright Huawei Device Co., Ltd., redistributed under Huawei's free-for-commercial-use font license. See [`HarmonyOS_Sans_SC/LICENSE.txt`](HarmonyOS_Sans_SC/LICENSE.txt) for the full license text.
+- **Font Notice**: Bundles **HarmonyOS Sans SC**, copyright Huawei Device Co., Ltd., redistributed under Huawei's free-for-commercial-use font license. See [`assets/fonts/LICENSE.txt`](assets/fonts/LICENSE.txt) for the full license text.
 - **Third-Party Notices**: Built with Python, **PySide6 (Qt 6)**, and packaged on Windows with Inno Setup. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for complete third-party license notices and attributions.

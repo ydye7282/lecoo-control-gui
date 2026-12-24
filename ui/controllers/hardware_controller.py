@@ -10,11 +10,9 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QSystemTrayIcon
 
-from core.autostart import is_windows_admin
 from core.cli_runner import (
     DEFAULT_CMD_TIMEOUT_MS,
     FAN_LOW_PWM_THRESHOLD,
-    is_permission_error,
 )
 from core.parsers import (
     extract_charge_percent,
@@ -906,6 +904,7 @@ class HardwareController(QObject):
                         self._prev_kbd_mode = kmode
                         w._save_setting("last_kbd_mode", kmode)
                         w.lighting_page.select_kbd_card(kmode)
+                        w.battery_page.set_kbd_status(kmode)
                     elif kmode == "custom":
                         self._prev_kbd_mode = "custom"
                         w._save_setting("last_kbd_mode", "custom")
@@ -942,7 +941,6 @@ class HardwareController(QObject):
             is_batch_kick = tag.startswith("fan_kick_all:")
             is_batch_reset = tag.startswith("fan_reset:")
             batch_pos = tag.split(":")[-1] if (is_batch_kick or is_batch_reset) else ""
-            suppress_perm_dlg = (is_batch_kick or is_batch_reset) and self._fan_reset_had_error
 
             if is_batch_kick:
                 parts = tag.split(":")
@@ -982,16 +980,6 @@ class HardwareController(QObject):
                 else:
                     msg_key = "msg_cmd_failed_reverted" if reverted else "msg_cmd_failed"
                     w.status_msg.setText(w._t(msg_key, code=exit_code))
-
-            if (
-                not silent
-                and not is_timeout
-                and not suppress_perm_dlg
-                and is_permission_error(stderr, output)
-                and not is_windows_admin()
-            ):
-                w._show_info(w._t("dlg_admin_needed_title"), w._t("dlg_admin_cmd_fail_msg"))
-                return
 
             if (
                 not w._force_quit
@@ -1225,6 +1213,7 @@ class HardwareController(QObject):
                     self._prev_kbd_mode = kmode
                     w._save_setting("last_kbd_mode", kmode)
                     w.lighting_page.select_kbd_card(kmode)
+                    w.battery_page.set_kbd_status(kmode)
                 elif kmode == "custom":
                     self._prev_kbd_mode = "custom"
                     w._save_setting("last_kbd_mode", "custom")

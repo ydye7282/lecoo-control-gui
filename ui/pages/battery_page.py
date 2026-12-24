@@ -106,7 +106,7 @@ class BatteryPage(QWidget):
         header.addWidget(self.btn_refresh)
         layout.addLayout(header)
 
-        hero = SurfaceCard(elevated=False)
+        hero = SurfaceCard()
         hero_h = QHBoxLayout(hero)
         hero_h.setContentsMargins(22, 18, 22, 18)
         hero_h.setSpacing(24)
@@ -160,9 +160,14 @@ class BatteryPage(QWidget):
         hero_h.addLayout(info_col, 1)
         layout.addWidget(hero)
 
+        charge_card = SurfaceCard()
+        ccv = QVBoxLayout(charge_card)
+        ccv.setContentsMargins(20, 16, 20, 16)
+        ccv.setSpacing(12)
+
         self.select_sec_lbl = QLabel("")
         self.select_sec_lbl.setProperty("sectionTitle", True)
-        layout.addWidget(self.select_sec_lbl)
+        ccv.addWidget(self.select_sec_lbl)
 
         grid = QGridLayout()
         grid.setSpacing(12)
@@ -171,13 +176,17 @@ class BatteryPage(QWidget):
         self.charge_group.setExclusive(True)
 
         for idx, mode in enumerate(("desk", "lifespan", "balanced", "high", "full")):
-            card = OptionCard("", "", "")
+            card = OptionCard("", "", "", nested=True)
             card.clicked.connect(lambda _=False, m=mode: self.charge_mode_selected.emit(m))
             self.charge_group.addButton(card)
             self._charge_cards[mode] = card
             grid.addWidget(card, idx // 3, idx % 3)
 
-        layout.addLayout(grid)
+        for col in range(3):
+            grid.setColumnStretch(col, 1)
+
+        ccv.addLayout(grid)
+        layout.addWidget(charge_card)
 
         # ---- 底部卡片：供电场景联动（AC / DC 自动切换电源档位、键盘背光与电源 LED 环）----
         power_auto_card = SurfaceCard()

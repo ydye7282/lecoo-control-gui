@@ -82,7 +82,7 @@ class TerminalPage(QWidget):
         self._remaining_min = 15
         self._cheatsheet_visible = True
         self._cat_labels: list[tuple[QLabel, str]] = []
-        self._desc_labels: list[tuple[QLabel, str, str]] = []
+        self._desc_labels: list[tuple[QLabel, str, str, str]] = []
         self._cheat_buttons: list[_CheatItemButton] = []
 
         layout = QVBoxLayout(self)
@@ -126,7 +126,7 @@ class TerminalPage(QWidget):
         body.setSpacing(14)
 
         # ---- 左侧日志与命令区 ----
-        left_card = SurfaceCard(elevated=False)
+        left_card = SurfaceCard()
         lv = QVBoxLayout(left_card)
         lv.setContentsMargins(16, 14, 16, 14)
         lv.setSpacing(10)

@@ -258,7 +258,7 @@ def create_tray_icon(light_taskbar: bool | None = None) -> QIcon:
     return icon
 
 
-def export_ico(output_path: str | Path = "assets/app.ico") -> Path:
+def export_ico(output_path: str | Path = "assets/icons/app.ico") -> Path:
     """将多尺寸 PNG 直接封装为标准 Windows 多分辨率 .ico 文件。"""
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)

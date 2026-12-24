@@ -9,7 +9,7 @@
 - **版权归属**：华为终端有限公司（Huawei Device Co., Ltd.）
 - **使用范围**：本软件内置精简后的 `HarmonyOS_Sans_SC` 字重文件（Regular / Medium / Bold），仅用于应用程序界面文本渲染。
 - **许可协议**：遵循《HarmonyOS Sans 字体许可协议》（HarmonyOS Sans Font License Agreement），可免费用于商业及非商业用途，但禁止单独售卖字体文件或未经授权以原商标名义修改再分发。
-- **完整协议文件**：已随程序完整附带于安装/解压目录下的 `HarmonyOS_Sans_SC/LICENSE.txt`（打包后位于 `_internal/HarmonyOS_Sans_SC/LICENSE.txt`）。
+- **完整协议文件**：已随程序完整附带于安装/解压目录下的 `assets/fonts/LICENSE.txt`（打包后位于 `_internal/assets/fonts/LICENSE.txt`）。
 
 ---
 

@@ -20,7 +20,7 @@
 
 <p>
   <a href="README_EN.md">English</a> | <strong>简体中文</strong> | <a href="README_RU.md">Русский</a> ·
-  <a href="https://github.com/ydye7282/lecoo-control-gui/releases">下载发行版</a> ·
+  <a href="https://github.com/ydye7282/lecoo-control-gui/releases/latest">下载最新版</a> ·
   <a href="https://github.com/LaVashikk/Lecoo-Control-Center">前往底层内核仓库</a>
 </p>
 
@@ -34,85 +34,99 @@
 ## 目录
 
 - [界面预览](#界面预览)
-- [主要功能](#主要功能)
-- [安装与首次配置](#安装与首次配置)
-- [核心操作图文演示](#核心操作图文演示)
-- [运行机制与安全边界](#运行机制与安全边界)
-- [文件完整性校验（SHA-256）](#文件完整性校验sha-256)
+- [功能特性](#功能特性)
+- [快速开始](#快速开始)
+- [核心操作图解](#核心操作图解)
+- [安全防护与运行机制](#安全防护与运行机制)
 - [从源码运行与打包](#从源码运行与打包)
+- [更新日志](#更新日志)
 - [免责声明](#免责声明)
 - [开源协议、字体版权与致谢](#开源协议字体版权与致谢)
+
+> **最新动态（`v1.2.0`）**：权限架构重构为标准用户权限运行，全新 Windows 11 风格无边框窗口上线，电池页与设置页布局全面焕新。[查看完整更新日志 →](#更新日志)
 
 ---
 
 ## 界面预览
 
-> **截图版本说明**：本页中的简体中文与英文界面截图采集自 `v1.0.0`（俄语主题预览图采集自 `v1.1.0`）。`v1.1.0` 主要新增俄语界面支持并优化安装与升级体验，核心界面布局与各项功能与图示保持一致，不影响参考。
+### 主题外观（浅色 / 深色）
 
-### 主题与多语言支持（浅色 / 深色 × 简体中文 / English / Русский）
-
-| 简体中文 · 浅色 | 简体中文 · 深色 |
+| 浅色模式 | 深色模式 |
 | :---: | :---: |
 | ![简体中文浅色](docs/screenshots/shared/zh-light.png) | ![简体中文深色](docs/screenshots/shared/zh-dark.png) |
 
-| English · Light | English · Dark |
-| :---: | :---: |
-| ![English Light](docs/screenshots/shared/en-light.png) | ![English Dark](docs/screenshots/shared/en-dark.png) |
+### 核心功能页面
 
-| Русский · Светлая | Русский · Тёмная |
-| :---: | :---: |
-| ![Русский светлая](docs/screenshots/shared/ru-light.png) | ![Русский тёмная](docs/screenshots/shared/ru-dark.png) |
-
-### 核心功能页面与系统托盘
-
-| 电池与充电保护 | 性能与散热监控 |
+| 电池、充电与供电联动 | 性能与散热监控 |
 | :---: | :---: |
 | ![电池页](docs/screenshots/zh/pages/01-battery.png) | ![散热页](docs/screenshots/zh/pages/02-thermal.png) |
 
-| 灯光与供电联动 | 设置与内核管理 |
+| 灯光控制 | 设置与内核管理 |
 | :---: | :---: |
 | ![灯光页](docs/screenshots/zh/pages/03-lighting.png) | ![设置页](docs/screenshots/zh/pages/04-settings.png) |
 
-| 日志与终端 | 系统托盘菜单 |
-| :---: | :---: |
-| ![终端页](docs/screenshots/zh/pages/05-terminal.png) | ![托盘菜单](docs/screenshots/zh/extras/tray-menu.png) |
+| 日志与终端 |
+| :---: |
+| ![终端页](docs/screenshots/zh/pages/05-terminal.png) |
 
 ---
 
-## 主要功能
+## 功能特性
 
-- **电池与充电保护**：展示电量环、当前容量、电池健康度、循环次数与实时电压；支持硬件级 FlexiCharger 充电上限挡位（40% / 60% / 80% / 95% / 100%）切换。
-- **供电场景联动**：自动响应电源插拔切换，分别在插电（AC）与电池（DC）状态下自动应用你设定的电源挡位、键盘背光亮度与电源 LED 灯环状态，窗口最小化到托盘后依然正常生效。
-- **性能与散热控制**：支持电源模式切换、实时温度与风扇转速查看，以及带过热保护的 CPU / GPU 独立手动风扇调速。
-- **灯光控制**：支持键盘背光挡位与状态灯/电源灯环控制。
-- **内核一键下载、安装与更新**：无需手动前往 GitHub 找包、解压或逐个执行脚本。软件内置 `lecoo-control` 版本检查与更新提醒，自带 GitHub 镜像加速（国内网络同样顺畅），支持一键下载、安装、升级、复用本地缓存以及一键卸载。
-- **免 UAC 管理员权限与开机自启**：写入硬件参数通常需要管理员权限，每次打开都弹 UAC 确认框非常打扰日常使用。软件支持一键通过 Windows 任务计划程序部署免 UAC 权限——部署后，无论是开机自动运行还是双击桌面快捷方式，都可以直接以管理员身份无感启动，不再反复弹窗。
-- **日志与双模式终端（高级模式）**：「日志与终端」页会完整记录每条底层指令与返回结果，并支持导出诊断报告。解锁**高级模式**后，日志窗口本身即可作为**内部终端**直接输入并执行 `lecoo-ctrl` 命令，支持**模拟模式（Dry Run）**，也可以一键唤起**外部系统终端窗口**继续操作。
-- **简洁体验与防误触**：支持浅色 / 深色 / 跟随系统三态主题与中 / 英 / 俄三语切换；全局屏蔽滚轮误调下拉框与数值框；CLI 程序路径默认锁定为 `lecoo-ctrl`，防止普通使用时误改导致控制失效。
+### 硬件控制与场景自动化
+
+- **电池与充电保护**：展示电量环、当前容量、电池健康度、循环次数与实时电压；支持硬件级 FlexiCharger 五档充电上限（40% / 60% / 80% / 95% / 100%）切换。
+- **供电场景联动**：集成于电池页，自动响应电源插拔切换，分别在接通电源（AC）与电池供电（DC）时自动应用预设的电源档位、键盘背光亮度与电源 LED 环状态，最小化至系统托盘后依然生效。
+- **性能与散热控制**：同步 EC 电源 / TDP 档位（与 `Fn+Q` 底层联动），实时监控 CPU / 机身温度与双风扇转速，并支持 CPU / GPU 独立风扇手动 PWM 调速。
+- **灯光控制**：支持键盘四档背光与电源 LED 环预设切换；开启高级模式后可解锁呼吸灯效、睡眠灯效与单次闪烁预览等实验功能。
+
+### 内核托管与诊断终端
+
+- **一站式内核管理**：内置 `lecoo-control` 版本检查与更新提醒，支持一键下载、后台静默安装/升级、复用本地内核目录以及一键卸载；内置可选 **GitHub 镜像加速**（简体中文系统默认开启，建议中国大陆等访问 GitHub 较慢地区的用户保持开启；其他网络通畅地区无需开启，直连即可）。
+- **日志与高级模式双终端**：默认只读记录全部 CLI 执行日志，支持复制与一键导出包含系统环境概况的诊断报告；解锁**高级模式**后开放内置命令行输入、**模拟模式（Dry Run）**及一键唤起**外部系统终端**（默认 15 分钟无操作或最小化至托盘自动退出，亦支持本次会话手动锁定）。
+
+### 桌面交互与体验细节
+
+- **现代无边框窗口**：自定义极简无边框标题栏，保留 Windows 11 原生圆角、主题联动 1px 边框与贴边分屏特性，并按屏幕分辨率与缩放比例自适应落位。
+- **多主题与多语言**：支持浅色 / 深色 / 跟随系统三态主题（系统托盘图标随任务栏深浅色自动反色），以及简体中文 / English / Русский 实时热切换。
+- **开机自启与防误触**：支持标准开机自启与启动不显示窗口直入托盘；全局屏蔽滚轮误改下拉框、数字框与滑块；CLI 路径默认锁定为 `lecoo-ctrl`，防止普通使用时误改导致控制失效。
 
 ---
 
-## 安装与首次配置
+## 快速开始
 
 ### 系统要求
 
 - Windows 10 / Windows 11（64 位）
 - 确认你的来酷机型位于 [LaVashikk/Lecoo-Control-Center](https://github.com/LaVashikk/Lecoo-Control-Center) 的支持列表中
-- 修改硬件参数需要管理员权限（推荐在软件内一键部署免 UAC 计划任务）
+- 日常运行仅需标准用户权限；仅在首次安装、升级或卸载 `lecoo-control` 底层系统服务时需要一次管理员授权（UAC）
 
-### 下载与部署步骤
+### 下载与部署
 
-前往本仓库的 [Releases](https://github.com/ydye7282/lecoo-control-gui/releases) 页面下载对应版本的发行包：
+> [!WARNING]
+> **版本选择提示**：请直接下载最新的 **`v1.2.0`**（及以上）正式版。早期版本（`v1.0.0` / `v1.1.0`）存在重大功能缺陷，且必须获取管理员权限才能正常运行，风险较大，仅作历史迭代留档，**强烈不推荐下载使用**。
 
-1. **便携版（免安装）**：下载 `LCC-GUI-v1.1.0-Windows-Portable.zip`，解压至固定目录后运行 `LecooControlCenter.exe`（注意：若部署了免 UAC 计划任务，请勿随意移动解压后的文件夹，否则任务路径会失效，需要重新部署一次）。
-2. **安装版（中 / 英 / 俄三语向导）**：下载 `LCC-GUI-v1.1.0-Windows-Setup.exe`，按向导安装即可，程序路径固定且自带系统卸载项。
-3. **首次配置底层内核**：打开软件进入「设置与更新」，点击检查更新并「一键下载并安装」`lecoo-control` 内核（国内网络建议保持开启 GitHub 镜像加速），装好后即可正常读取与控制硬件。
+前往 **[GitHub Releases 最新版下载页](https://github.com/ydye7282/lecoo-control-gui/releases/latest)**，在页面底部的 `Assets` 中按需选择以下任一版本：
+
+1. **便携版（免安装）**：下载 `LCC-GUI-v1.2.0-Windows-Portable.zip`，解压后直接运行 `LecooControlCenter.exe`（若开启「开机时自动运行」后移动了文件夹，在设置页重新勾选一次即可更新路径）。
+2. **安装版（中 / 英 / 俄三语向导）**：下载 `LCC-GUI-v1.2.0-Windows-Setup.exe`，按向导安装即可，自带标准 Windows 卸载项。
+3. **首次配置底层内核**：打开软件后点击顶部引导横幅（或进入「设置与更新」），一键下载并静默安装 `lecoo-control` 内核（中国大陆地区建议保持开启 GitHub 镜像加速，其他地区直接关闭直连即可），装好后自动连接并同步硬件状态。
+
+### 文件完整性校验（SHA-256）
+
+每次发布均会在 Release 附件中提供 `SHA256SUMS.txt`，汇总当次便携版与安装版的校验值。下载后可在 PowerShell 中运行以下命令核对：
+
+```powershell
+Get-FileHash .\LCC-GUI-v1.2.0-Windows-Portable.zip -Algorithm SHA256
+```
+
+将输出的 `Hash` 值与 `SHA256SUMS.txt` 中对应文件的校验值比对一致即可放心使用。
 
 ---
 
-## 核心操作图文演示
+## 核心操作图解
 
-展开下方折叠面板，即可查看三个核心功能的逐步骤操作图解。
+展开下方折叠面板，即可查看核心功能的逐步骤操作演示。
 
 ### 1. `lecoo-control` 内核一键下载与更新
 
@@ -120,68 +134,40 @@
 <summary><b>点击展开：4 步图文演示</b></summary>
 <br>
 
-| 1. 检查内核版本 | 2. 启用 GitHub 镜像加速 |
+| 1. 检查内核版本 | 2. 确认一键下载与安装 |
 | :---: | :---: |
-| ![检查内核版本](docs/screenshots/zh/kernel-update/01-check-version.png) | ![启用镜像加速](docs/screenshots/zh/kernel-update/02-mirror-option.png) |
+| ![检查内核版本](docs/screenshots/zh/kernel-update/01-check-version.png) | ![确认一键下载与安装](docs/screenshots/zh/kernel-update/02-mirror-option.png) |
 
-| 3. 自动下载与部署 | 4. 安装完成与版本确认 |
+| 3. 自动下载与部署 | 4. 安装完成并自动连接 |
 | :---: | :---: |
-| ![自动下载与部署](docs/screenshots/zh/kernel-update/03-downloading.png) | ![安装完成与版本确认](docs/screenshots/zh/kernel-update/04-installed-done.png) |
+| ![自动下载与部署](docs/screenshots/zh/kernel-update/03-downloading.png) | ![安装完成并自动连接](docs/screenshots/zh/kernel-update/04-installed-done.png) |
 
 </details>
 
-### 2. 免 UAC 管理员权限部署
+### 2. 日志诊断与高级模式终端
 
 <details>
-<summary><b>点击展开：4 步图文演示</b></summary>
-<br>
-
-| 1. 初始权限状态 | 2. 一键部署计划任务 |
-| :---: | :---: |
-| ![初始权限状态](docs/screenshots/zh/uac-admin/01-normal-status.png) | ![一键部署计划任务](docs/screenshots/zh/uac-admin/02-deploy-action.png) |
-
-| 3. 免 UAC 生效状态 | 4. 系统任务计划程序验证 |
-| :---: | :---: |
-| ![免 UAC 生效状态](docs/screenshots/zh/uac-admin/03-elevated-active.png) | ![任务计划程序验证](docs/screenshots/zh/uac-admin/04-task-scheduler.png) |
-
-</details>
-
-### 3. 日志诊断与高级模式双终端
-
-<details>
-<summary><b>点击展开：4 步图文演示</b></summary>
+<summary><b>点击展开：3 步图文演示</b></summary>
 <br>
 
 | 1. 只读日志与报告导出 | 2. 解锁高级模式确认 |
 | :---: | :---: |
 | ![只读日志与报告导出](docs/screenshots/zh/terminal-logs/01-readonly-export.png) | ![解锁高级模式确认](docs/screenshots/zh/terminal-logs/02-unlock-advanced.png) |
 
-| 3. 内置终端交互 | 4. 唤起外部系统终端（CMD） |
-| :---: | :---: |
-| ![内置终端交互](docs/screenshots/zh/terminal-logs/03-builtin-terminal.png) | ![唤起外部 CMD](docs/screenshots/zh/terminal-logs/04-external-cmd.png) |
+| 3. 内置终端交互（同步解锁模拟模式与外部终端） |
+| :---: |
+| ![内置终端交互](docs/screenshots/zh/terminal-logs/03-builtin-terminal.png) |
 
 </details>
 
 ---
 
-## 运行机制与安全边界
+## 安全防护与运行机制
 
-- **软件自身无遥测，同时尊重上游内核设计**：本程序仅作为图形化界面，**GUI 本身不包含任何遥测、统计或数据上传代码**。底层 `lecoo-control` 内核附带的匿名遥测属于上游开源项目 [LaVashikk/Lecoo-Control-Center](https://github.com/LaVashikk/Lecoo-Control-Center) 的功能（用于协助原内核开发者改进机型兼容），本程序沿袭并尊重原作者的原有设计，不会擅自篡改内核行为；如果你希望查看或关闭内核遥测，随时可以在「日志与终端」中开启高级模式，通过命令行自行调整。
-- **最小化不刷新，后台省资源**：电池、散热、灯光三个页面的自动刷新间隔均可在 `0–300` 秒内单独设定（设为 `0` 即关闭自动刷新，仅在打开界面或切换页面时读取一次）。当主窗口切换页面、最小化或关闭到系统托盘时，程序会自动停止界面数据刷新，以尽可能降低后台 CPU 与内存占用。
-- **与官方 `PowerModeUtility` 兼容防冲突**：程序会自动检测系统是否正在运行官方 `PowerModeUtility`。检测到官方工具运行时，会自动锁定并跳过供电联动中的「电源挡位」写入，防止两套软件互相抢写造成冲突；此时「键盘背光」与「电源 LED 环」联动仍可独立正常工作。
-- **撤退干净，不留残留**：不再需要免 UAC 权限或开机自启时，在「设置与更新」中点击「解除管理员权限」，程序会自动清理对应的 Windows 免 UAC 与开机自启计划任务（可选一并清除注册表偏好配置与桌面快捷方式）；卸载内核也会一并移除底层服务部署，退出干净利落。
-
----
-
-## 文件完整性校验（SHA-256）
-
-每次发布均会在 Release 附件中提供一份 `SHA256SUMS.txt`，汇总当次发布的便携版与安装版各自的校验值。下载后可在 PowerShell 中运行以下命令核对：
-
-```powershell
-Get-FileHash .\LCC-GUI-v1.1.0-Windows-Portable.zip -Algorithm SHA256
-```
-
-将输出的 `Hash` 值与 `SHA256SUMS.txt` 中对应文件的校验值比对一致即可放心使用。
+- **风扇过热与故障保护**：手动风扇转速低于 30%（PWM < 76）需先解锁高级模式并二次确认；处于低速手动状态时，后台安全看门狗持续监测 CPU 温度，连续达到 90°C 时自动脉冲唤醒并恢复 EC 自动温控；停转或极低速风扇切回自动前会先发起转脉冲绕过停转死区；退出程序前若检测到仍有低速手动风扇，会弹窗提醒先恢复自动温控。
+- **与官方 `PowerModeUtility` 兼容防冲突**：程序会自动检测系统是否正在运行官方 `PowerModeUtility`。检测到官方工具运行时，会自动锁定散热页电源档位写入，并在供电场景联动中跳过电源档位切换，防止两套软件抢写冲突；此时键盘背光与电源 LED 环联动仍可独立正常工作。
+- **轻量化后台驻留**：电池、散热、灯光三个页面的自动刷新间隔均可在 `0–300` 秒内单独设定（设为 `0` 关闭定时轮询，仅在打开界面或切页时读取一次）。切换页面、最小化或关闭到系统托盘后自动停止轮询并主动回收内存，尽可能降低后台占用。
+- **零遥测与干净卸载**：**GUI 本身不包含任何遥测、统计或数据上传代码**。底层 `lecoo-control` 内核附带的匿名遥测属于上游项目设计，本程序尊重原设计不做暗中篡改（如需调整，随时可在高级模式终端自行开关）。程序全程以标准用户权限运行，不创建高权限计划任务；使用安装版卸载时会自动清理开机自启项与桌面快捷方式，并询问是否清除用户偏好配置；底层内核亦可在设置页一键彻底卸载。
 
 ---
 
@@ -210,6 +196,26 @@ python build_exe.py --checksums
 
 ---
 
+## 更新日志
+
+### `v1.2.0`（当前推荐）
+
+- **权限架构重构**：移除高权限计划任务与 UAC 提权机制，日常运行、硬件控制与开机自启全面回归标准用户权限。
+- **全新无边框窗口**：引入自定义极简标题栏，支持 Windows 11 原生圆角、主题联动 1px 边框、贴边分屏与高 DPI 自适应几何尺寸。
+- **界面与布局优化**：重构电池页卡片容器并将供电场景联动收拢至电池页；精简设置页，将开机自启与托盘选项整合至内核管理卡片，并新增 GUI 版本号徽章。
+- **问题修复与安装器完善**：修复自动刷新时电池页背光状态胶囊漏同步与命令行输出中文解码缺陷；安装版卸载时同步清理当前用户自启注册表项。
+
+<details>
+<summary><b>历史版本（仅作迭代留档，因存在重大功能缺陷且需管理员权限，强烈不推荐下载）</b></summary>
+<br>
+
+- **`v1.1.0`** *(历史留档 · 不推荐下载)*：新增俄语界面与三语安装向导支持，优化内核安装与升级流程。
+- **`v1.0.0`** *(历史留档 · 不推荐下载)*：首个正式版本，提供电池与 FlexiCharger、性能散热与风扇控制、灯光控制、供电联动、内核一键管理及日志双终端功能。
+
+</details>
+
+---
+
 ## 免责声明
 
 使用本软件前，请仔细阅读以下风险提示与责任边界说明：
@@ -224,5 +230,5 @@ python build_exe.py --checksums
 
 - **开源协议**：本项目源代码基于 [MIT License](LICENSE) 开源。
 - **底层内核致谢**：底层硬件读写与守护服务完全由开源项目 **[LaVashikk/Lecoo-Control-Center](https://github.com/LaVashikk/Lecoo-Control-Center)** 提供，衷心感谢原作者对来酷机型 EC 协议的逆向探索、维护与无私开源贡献。
-- **字体版权声明**：界面内置 **HarmonyOS Sans SC**（鸿蒙黑体）字体文件，版权归华为终端有限公司所有，遵循华为官方免费商用许可协议使用与分发；随附字体许可原文见 [`HarmonyOS_Sans_SC/LICENSE.txt`](HarmonyOS_Sans_SC/LICENSE.txt)。
+- **字体版权声明**：界面内置 **HarmonyOS Sans SC**（鸿蒙黑体）字体文件，版权归华为终端有限公司所有，遵循华为官方免费商用许可协议使用与分发；随附字体许可原文见 [`assets/fonts/LICENSE.txt`](assets/fonts/LICENSE.txt)。
 - **第三方组件声明**：本项目基于 Python 与 **PySide6 (Qt 6)** 等开源组件构建，使用 Inno Setup 制作 Windows 安装程序；完整第三方组件许可及版权声明请查阅 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

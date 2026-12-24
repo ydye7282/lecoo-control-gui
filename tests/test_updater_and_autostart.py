@@ -4,11 +4,9 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
-import xml.etree.ElementTree as ET
 import zipfile
 
 from core.autostart import (
-    _build_task_xml,
     _extract_bat_failure_reason,
     _prepare_silent_bat_copy,
 )
@@ -110,23 +108,70 @@ class TestAutostartHelpers(unittest.TestCase):
         )
         self.assertIsNone(_extract_bat_failure_reason("[OK] Installed cleanly"))
 
-    def test_build_task_xml_is_valid_xml(self) -> None:
-        xml_auto = _build_task_xml(
-            r"C:\Apps\A & B\Lecoo.exe",
-            "--minimized",
-            r"C:\Apps\A & B",
-            with_logon_trigger=True,
-        )
-        root_auto = ET.fromstring(xml_auto.encode("utf-16"))
-        tags_auto = {elem.tag.rsplit("}", 1)[-1] for elem in root_auto.iter()}
-        self.assertIn("LogonTrigger", tags_auto)
-        self.assertIn("HighestAvailable", xml_auto)
 
-        xml_launch = _build_task_xml(r"C:\Apps\Lecoo.exe", "", r"C:\Apps", with_logon_trigger=False)
-        root_launch = ET.fromstring(xml_launch.encode("utf-16"))
-        tags_launch = {elem.tag.rsplit("}", 1)[-1] for elem in root_launch.iter()}
-        self.assertNotIn("LogonTrigger", tags_launch)
+class TestAutostartWinreg(unittest.TestCase):
+    def test_set_autostart_enabled_writes_and_deletes_hkcu_run_without_admin(self) -> None:
+        from unittest.mock import MagicMock, patch
+        from core import autostart
+
+        store: dict[str, str] = {}
+
+        class _FakeKey:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        fake_winreg = MagicMock()
+        fake_winreg.HKEY_CURRENT_USER = object()
+        fake_winreg.KEY_SET_VALUE = 2
+        fake_winreg.KEY_READ = 1
+        fake_winreg.REG_SZ = 1
+        fake_winreg.CreateKeyEx.return_value = _FakeKey()
+        fake_winreg.OpenKey.return_value = _FakeKey()
+
+        def _set_value_ex(_key, name, _reserved, _rtype, value):
+            store[name] = value
+
+        def _query_value_ex(_key, name):
+            if name not in store:
+                raise FileNotFoundError(name)
+            return store[name], 1
+
+        def _delete_value(_key, name):
+            if name not in store:
+                raise FileNotFoundError(name)
+            del store[name]
+
+        fake_winreg.SetValueEx.side_effect = _set_value_ex
+        fake_winreg.QueryValueEx.side_effect = _query_value_ex
+        fake_winreg.DeleteValue.side_effect = _delete_value
+
+        with (
+            patch.object(autostart.sys, "platform", "win32"),
+            patch.object(autostart, "winreg", fake_winreg),
+        ):
+            ok_on, detail_on = autostart.set_autostart_enabled(True, start_minimized=True)
+            self.assertTrue(ok_on)
+            self.assertEqual(detail_on, "")
+            self.assertIn(autostart.RUN_VALUE_NAME, store)
+            self.assertIn("--minimized", store[autostart.RUN_VALUE_NAME])
+            self.assertTrue(autostart.is_autostart_enabled())
+
+            ok_off, detail_off = autostart.set_autostart_enabled(False)
+            self.assertTrue(ok_off)
+            self.assertEqual(detail_off, "")
+            self.assertNotIn(autostart.RUN_VALUE_NAME, store)
+            self.assertFalse(autostart.is_autostart_enabled())
+
+            # 值不存在时关闭也应视为成功
+            ok_off2, detail_off2 = autostart.set_autostart_enabled(False)
+            self.assertTrue(ok_off2)
+            self.assertEqual(detail_off2, "")
 
 
 if __name__ == "__main__":
     unittest.main()
+
+

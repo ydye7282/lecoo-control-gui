@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 import ctypes
 from ctypes import wintypes
 from datetime import datetime
@@ -11,12 +10,11 @@ import sys
 import threading
 import time
 
-from PySide6.QtCore import QEvent, QSettings, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
-    QCheckBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -31,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core.autostart import get_windows_desktop_dir, is_windows_admin
+from core.autostart import get_windows_desktop_dir
 from core.cli_runner import (
     DEFAULT_CMD_TIMEOUT_MS,
     CliRunner,
@@ -61,20 +59,23 @@ from ui.widgets import (
     ModernComboBox,
     ModernDialog,
     NoWheelEventFilter,
-    OptionCard,
-    SurfaceCard,
-    apply_windows_titlebar_theme,
+    WindowTitleBar,
+    apply_windows_border_color,
+    apply_windows_frameless_frame,
     make_smooth_font,
 )
 
 ADVANCED_IDLE_TIMEOUT_MIN = 15
 
-# 左下角绿色管理员胶囊 5 连击彩蛋
+# 左下角绿色连接状态胶囊 5 连击彩蛋
 TELEMETRY_EASTER_EGG_CLICKS = 5
 TELEMETRY_EASTER_EGG_WINDOW_SEC = 1.5
 
 # Windows 电源、插拔电源与系统主题切换广播消息
 WM_SETTINGCHANGE = 0x001A
+WM_GETOBJECT = 0x003D
+WM_NCCALCSIZE = 0x0083
+WM_NCHITTEST = 0x0084
 WM_POWERBROADCAST = 0x0218
 WM_THEMECHANGED = 0x031A
 PBT_APMRESUMESUSPEND = 0x0007
@@ -102,6 +103,31 @@ class _WIN_MSG(ctypes.Structure):
         ("lParam", wintypes.LPARAM),
         ("time", wintypes.DWORD),
         ("pt", wintypes.POINT),
+    ]
+
+
+class _WIN_RECT(ctypes.Structure):
+    _fields_ = [
+        ("left", wintypes.LONG),
+        ("top", wintypes.LONG),
+        ("right", wintypes.LONG),
+        ("bottom", wintypes.LONG),
+    ]
+
+
+class _NCCALCSIZE_PARAMS(ctypes.Structure):
+    _fields_ = [
+        ("rgrc", _WIN_RECT * 3),
+        ("lppos", ctypes.c_void_p),
+    ]
+
+
+class _MONITORINFO(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("rcMonitor", _WIN_RECT),
+        ("rcWork", _WIN_RECT),
+        ("dwFlags", wintypes.DWORD),
     ]
 
 
@@ -144,8 +170,6 @@ class MainWindow(QMainWindow):
         debug_dry_run: bool = False,
         disable_thermal_guard: bool = False,
         wake_msg_id: int = 0,
-        release_mutex_cb: Callable[[], None] | None = None,
-        reacquire_mutex_cb: Callable[[], bool] | None = None,
     ) -> None:
         super().__init__()
         self._font_family = font_family
@@ -153,8 +177,6 @@ class MainWindow(QMainWindow):
         self._dry_run = debug_dry_run
         self._thermal_guard_disabled = disable_thermal_guard
         self._wake_msg_id = wake_msg_id
-        self._release_mutex_cb = release_mutex_cb
-        self._reacquire_mutex_cb = reacquire_mutex_cb
 
         self._app_icon = create_app_icon()
         self._tray_light_taskbar = _is_windows_light_taskbar()
@@ -177,7 +199,6 @@ class MainWindow(QMainWindow):
         self._force_quit = False
         self._skip_low_fan_quit_check = False
         self._quitting_after_fan_restore = False
-        self._registry_cleared = False
         self._tray_hint_shown = False
         self._was_maximized_before_hide = False
         self._needs_full_initial_sync = False
@@ -194,7 +215,7 @@ class MainWindow(QMainWindow):
             ("dc", "led"): str(self._settings.value("power_auto_dc_led", "unchanged") or "unchanged"),
         }
 
-        # 左下角绿色管理员胶囊 5 连击彩蛋状态
+        # 左下角绿色连接状态胶囊 5 连击彩蛋状态
         self._easter_egg_clicks = 0
         self._easter_egg_last_mono = 0.0
 
@@ -238,6 +259,10 @@ class MainWindow(QMainWindow):
         self._nav_buttons: list[tuple[QPushButton, str, str]] = []
         self._tray_charge_actions: dict[str, QAction] = {}
 
+        self._frameless_initialized = False
+        self._theme_initialized = False
+        self._initial_geom_applied = False
+        self._target_win_size: tuple[int, int] = (1040, 620)
         self._build_ui()
         self._connect_page_signals()
         self._no_wheel_filter = NoWheelEventFilter(self)
@@ -251,6 +276,7 @@ class MainWindow(QMainWindow):
 
         # 提前放行 UIPI 唤醒与主题切换消息，确保 --minimized 静默后台自启时也能正常响应
         allow_windows_wake_message(int(self.winId()), self._wake_msg_id)
+        self._ensure_frameless_win32()
         try:
             hints = QGuiApplication.styleHints()
             if hints is not None and hasattr(hints, "colorSchemeChanged"):
@@ -284,8 +310,6 @@ class MainWindow(QMainWindow):
         clean = (detail or "").strip()
         if clean == "timeout":
             return self._t("err_timeout")
-        if clean == "Failed to create shortcut":
-            return self._t("err_shortcut_create_generic")
         return clean
 
     def _load_int_setting(self, key: str, default: int, min_v: int, max_v: int) -> int:
@@ -297,17 +321,13 @@ class MainWindow(QMainWindow):
         except (TypeError, ValueError):
             return default
 
-    def _save_setting(self, key: str, value: object, user_action: bool = False) -> None:
-        """统一写入注册表偏好：若用户已选择清除本地偏好，则阻止后台轮询/状态同步重新建键。"""
-        if self._registry_cleared:
-            if not user_action:
-                return
-            self._registry_cleared = False
+    def _save_setting(self, key: str, value: object) -> None:
+        """统一写入本地偏好设置。"""
         self._settings.setValue(key, value)
 
     def _set_telemetry_disabled_state(self, disabled: bool) -> None:
         self._telemetry_disabled = bool(disabled)
-        self._save_setting("telemetry_disabled_by_user", self._telemetry_disabled, user_action=True)
+        self._save_setting("telemetry_disabled_by_user", self._telemetry_disabled)
         self.terminal_page.set_telemetry_disabled_state(self._telemetry_disabled)
 
     def _on_restore_telemetry_clicked(self) -> None:
@@ -318,13 +338,13 @@ class MainWindow(QMainWindow):
 
     def _on_power_auto_toggled(self, checked: bool) -> None:
         self._power_auto_enabled = bool(checked)
-        self._save_setting("power_auto_enabled", self._power_auto_enabled, user_action=True)
+        self._save_setting("power_auto_enabled", self._power_auto_enabled)
 
     def _on_power_auto_rule_changed(self, src: str, target: str, value: str) -> None:
         if (src, target) not in self._power_auto_rules:
             return
         self._power_auto_rules[(src, target)] = value
-        self._save_setting(f"power_auto_{src}_{target}", value, user_action=True)
+        self._save_setting(f"power_auto_{src}_{target}", value)
 
     def _start_stale_temp_cleanup(self) -> None:
         if self._force_quit:
@@ -339,31 +359,113 @@ class MainWindow(QMainWindow):
     def _apply_adaptive_geometry(self) -> None:
         screen = QApplication.primaryScreen()
         if not screen:
-            self.setMinimumSize(860, 560)
-            self.resize(980, 660)
+            self.setMinimumSize(840, 540)
+            self._target_win_size = (1040, 640)
+            self.resize(1040, 640)
             return
 
         avail = screen.availableGeometry()
-        min_w = min(840, max(680, avail.width() - 24))
-        min_h = min(540, max(460, avail.height() - 24))
+        min_w = min(840, max(680, avail.width() - 32))
+        min_h = min(540, max(460, avail.height() - 32))
         self.setMinimumSize(min_w, min_h)
 
-        default_w = max(min_w, min(1040, int(avail.width() * 0.80)))
-        default_h = max(min_h, min(720, int(avail.height() * 0.85)))
+        max_safe_w = max(min_w, avail.width() - 32)
+        max_safe_h = max(min_h, avail.height() - 40)
 
-        saved_w = self._load_int_setting("win_width", 0, 0, 10000)
-        saved_h = self._load_int_setting("win_height", 0, 0, 10000)
+        default_h = max(min_h, min(680, int(avail.height() * 0.82), max_safe_h))
+        screen_aspect = avail.width() / max(1, avail.height())
+        target_aspect = max(1.54, min(1.68, screen_aspect))
+        default_w = max(
+            min_w,
+            min(
+                1140,
+                max(980, int(round(default_h * target_aspect))),
+                int(avail.width() * 0.82),
+                max_safe_w,
+            ),
+        )
+        if default_w / max(1, default_h) < 1.48:
+            default_h = max(min_h, min(default_h, int(round(default_w / 1.54))))
+
+        geom_v2 = bool(self._settings.value("win_geom_v2", False, type=bool))
+        saved_w = self._load_int_setting("win_width", 0, 0, 10000) if geom_v2 else 0
+        saved_h = self._load_int_setting("win_height", 0, 0, 10000) if geom_v2 else 0
 
         if saved_w >= min_w and saved_h >= min_h:
-            w = min(saved_w, avail.width() - 20)
-            h = min(saved_h, avail.height() - 20)
+            w = min(saved_w, max_safe_w)
+            h = min(saved_h, max_safe_h)
         else:
             w, h = default_w, default_h
 
+        self._target_win_size = (w, h)
         self.resize(w, h)
         x = avail.x() + max(0, (avail.width() - w) // 2)
         y = avail.y() + max(0, (avail.height() - h) // 2)
         self.move(x, y)
+
+    def _apply_win32_initial_geometry(self) -> None:
+        """按当前显示器真实工作区（扣除任务栏）用 SetWindowPos 精确落位，消除 WM_NCCALCSIZE 尺寸膨胀。"""
+        if sys.platform != "win32" or self.isMaximized() or self.isMinimized():
+            return
+        try:
+            hwnd = int(self.winId())
+            user32 = ctypes.windll.user32
+            user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+            user32.MonitorFromWindow.restype = wintypes.HMONITOR
+            user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(_MONITORINFO)]
+            user32.GetMonitorInfoW.restype = wintypes.BOOL
+            user32.SetWindowPos.argtypes = [
+                wintypes.HWND,
+                wintypes.HWND,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                wintypes.UINT,
+            ]
+            user32.SetWindowPos.restype = wintypes.BOOL
+
+            hmon = user32.MonitorFromWindow(wintypes.HWND(hwnd), 1)
+            mi = _MONITORINFO()
+            mi.cbSize = ctypes.sizeof(_MONITORINFO)
+            if not (hmon and user32.GetMonitorInfoW(hmon, ctypes.byref(mi))):
+                return
+
+            work = mi.rcWork
+            work_w = work.right - work.left
+            work_h = work.bottom - work.top
+            if work_w <= 0 or work_h <= 0:
+                return
+
+            dpr = self.devicePixelRatioF() or 1.0
+            try:
+                user32.GetDpiForWindow.argtypes = [wintypes.HWND]
+                user32.GetDpiForWindow.restype = wintypes.UINT
+                dpi = user32.GetDpiForWindow(wintypes.HWND(hwnd))
+                if dpi:
+                    dpr = dpi / 96.0
+            except Exception:
+                pass
+
+            w_log, h_log = self._target_win_size
+            pad_x = max(16, int(round(24 * dpr)))
+            pad_y = max(24, int(round(32 * dpr)))
+            pw = min(int(round(w_log * dpr)), max(100, work_w - pad_x))
+            ph = min(int(round(h_log * dpr)), max(100, work_h - pad_y))
+            px = work.left + max(0, (work_w - pw) // 2)
+            py = work.top + max(0, (work_h - ph) // 2)
+
+            user32.SetWindowPos(
+                wintypes.HWND(hwnd),
+                0,
+                px,
+                py,
+                pw,
+                ph,
+                0x0004 | 0x0010 | 0x0020,
+            )
+        except Exception:
+            pass
 
     # ==================== 主框架与页面装配 ====================
 
@@ -381,6 +483,12 @@ class MainWindow(QMainWindow):
         right_col = QVBoxLayout()
         right_col.setContentsMargins(0, 0, 0, 0)
         right_col.setSpacing(0)
+
+        self.title_bar = WindowTitleBar(self)
+        self.title_bar.minimize_requested.connect(self.showMinimized)
+        self.title_bar.maximize_toggle_requested.connect(self._toggle_maximize_restore)
+        self.title_bar.close_requested.connect(self.close)
+        right_col.addWidget(self.title_bar)
 
         right_col.addWidget(self._build_missing_cli_banner())
 
@@ -422,6 +530,8 @@ class MainWindow(QMainWindow):
         outer.addLayout(right_col, 1)
 
     def _connect_page_signals(self) -> None:
+        self.battery_page.refresh_requested.connect(self._hw_ctrl.refresh_battery)
+        self.battery_page.charge_mode_selected.connect(self._hw_ctrl.set_charge_mode)
         self.battery_page.power_auto_toggled.connect(self._on_power_auto_toggled)
         self.battery_page.power_auto_rule_changed.connect(self._on_power_auto_rule_changed)
         self.battery_page.power_auto_recheck_lock_requested.connect(
@@ -456,24 +566,21 @@ class MainWindow(QMainWindow):
         self.settings_page.reveal_downloaded_requested.connect(self._upd_ctrl.reveal_kernel_repo_dir)
         self.settings_page.open_release_page_requested.connect(self._upd_ctrl.open_release_page)
         self.settings_page.auto_update_toggled.connect(
-            lambda checked: self._save_setting("auto_check_update", checked, user_action=True)
+            lambda checked: self._save_setting("auto_check_update", checked)
         )
         self.settings_page.update_freq_changed.connect(
-            lambda fkey: self._save_setting("update_frequency", fkey, user_action=True)
+            lambda fkey: self._save_setting("update_frequency", fkey)
         )
         self.settings_page.mirror_toggled.connect(
-            lambda checked: self._save_setting("use_github_mirror", checked, user_action=True)
+            lambda checked: self._save_setting("use_github_mirror", checked)
         )
         self.settings_page.mirror_url_changed.connect(
-            lambda url: self._save_setting("github_mirror_url", url, user_action=True)
+            lambda url: self._save_setting("github_mirror_url", url)
         )
-        self.settings_page.acquire_admin_requested.connect(self._priv_ctrl.on_acquire_admin_clicked)
-        self.settings_page.revoke_admin_requested.connect(self._priv_ctrl.on_revoke_admin_clicked)
-        self.settings_page.create_shortcut_requested.connect(self._priv_ctrl.on_create_shortcut_clicked)
         self.settings_page.autostart_toggled.connect(self._priv_ctrl.on_toggle_autostart)
         self.settings_page.start_minimized_toggled.connect(self._priv_ctrl.on_start_minimized_toggled)
         self.settings_page.minimize_to_tray_toggled.connect(
-            lambda checked: self._save_setting("minimize_to_tray", checked, user_action=True)
+            lambda checked: self._save_setting("minimize_to_tray", checked)
         )
         self.settings_page.page_refresh_interval_changed.connect(self._on_page_refresh_interval_changed)
         self.settings_page.cli_path_edited.connect(self._on_cli_path_edited)
@@ -532,7 +639,7 @@ class MainWindow(QMainWindow):
         sidebar.setFixedWidth(224)
 
         layout = QVBoxLayout(sidebar)
-        layout.setContentsMargins(16, 24, 16, 16)
+        layout.setContentsMargins(16, 56, 16, 16)
         layout.setSpacing(6)
 
         brand_box = QVBoxLayout()
@@ -556,12 +663,12 @@ class MainWindow(QMainWindow):
         brand_box.addWidget(self.brand_sub)
         brand_box.addWidget(self.brand_gui_ver)
         layout.addLayout(brand_box)
-        layout.addSpacing(4)
+        layout.addSpacing(10)
 
         divider = QFrame()
         divider.setObjectName("brandDivider")
         layout.addWidget(divider)
-        layout.addSpacing(12)
+        layout.addSpacing(6)
 
         self.nav_group = QButtonGroup(self)
         self.nav_group.setExclusive(True)
@@ -773,10 +880,100 @@ class MainWindow(QMainWindow):
 
     # ==================== 窗口事件、单实例唤醒、电源/主题广播与按页轮询 ====================
 
+    def _ensure_frameless_win32(self) -> None:
+        if sys.platform != "win32" or self._frameless_initialized:
+            return
+        self._frameless_initialized = True
+        hwnd = int(self.winId())
+        apply_windows_frameless_frame(hwnd)
+        apply_windows_border_color(hwnd, self._theme.border)
+
+    def _toggle_maximize_restore(self) -> None:
+        if self.isMaximized():
+            self.showNormal()
+        else:
+            self.showMaximized()
+
+    def _is_titlebar_drag_pos(self, lx: int, ly: int) -> bool:
+        if lx < 0 or ly < 0:
+            return False
+        pt = QPoint(lx, ly)
+        tb_pos = self.title_bar.mapFrom(self, pt)
+        if self.title_bar.rect().contains(tb_pos):
+            return self.title_bar.is_drag_point(tb_pos)
+        if lx < 224 and ly < 56:
+            child = self.childAt(pt)
+            return not isinstance(child, QPushButton)
+        return False
+
     def nativeEvent(self, event_type, message):
         if sys.platform == "win32" and event_type in (b"windows_generic_MSG", b"windows_dispatcher_MSG"):
             try:
                 msg = _WIN_MSG.from_address(int(message))
+                if msg.message == WM_GETOBJECT:
+                    return True, 0
+
+                if msg.message == WM_NCCALCSIZE and msg.wParam:
+                    params = _NCCALCSIZE_PARAMS.from_address(int(msg.lParam))
+                    hwnd = int(msg.hwnd)
+                    user32 = ctypes.windll.user32
+                    if user32.IsZoomed(hwnd):
+                        dpi = 96
+                        try:
+                            dpi = user32.GetDpiForWindow(hwnd) or 96
+                        except Exception:
+                            pass
+                        try:
+                            fx = user32.GetSystemMetricsForDpi(32, dpi) + user32.GetSystemMetricsForDpi(92, dpi)
+                            fy = user32.GetSystemMetricsForDpi(33, dpi) + user32.GetSystemMetricsForDpi(92, dpi)
+                        except Exception:
+                            fx = user32.GetSystemMetrics(32) + user32.GetSystemMetrics(92)
+                            fy = user32.GetSystemMetrics(33) + user32.GetSystemMetrics(92)
+                        params.rgrc[0].left += fx
+                        params.rgrc[0].right -= fx
+                        params.rgrc[0].top += fy
+                        params.rgrc[0].bottom -= fy
+                    return True, 0
+
+                if msg.message == WM_NCHITTEST:
+                    hwnd = int(msg.hwnd)
+                    x = ctypes.c_short(int(msg.lParam) & 0xFFFF).value
+                    y = ctypes.c_short((int(msg.lParam) >> 16) & 0xFFFF).value
+                    user32 = ctypes.windll.user32
+                    dpr = self.devicePixelRatioF() or 1.0
+                    if not user32.IsZoomed(hwnd):
+                        rect = _WIN_RECT()
+                        if user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+                            bw = max(6, int(round(6 * dpr)))
+                            left = x < rect.left + bw
+                            right = x >= rect.right - bw
+                            top = y < rect.top + bw
+                            bottom = y >= rect.bottom - bw
+                            if top and left:
+                                return True, 13
+                            if top and right:
+                                return True, 14
+                            if bottom and left:
+                                return True, 16
+                            if bottom and right:
+                                return True, 17
+                            if left:
+                                return True, 10
+                            if right:
+                                return True, 11
+                            if top:
+                                return True, 12
+                            if bottom:
+                                return True, 15
+
+                    origin = wintypes.POINT(0, 0)
+                    if user32.ClientToScreen(hwnd, ctypes.byref(origin)):
+                        lx = int((x - origin.x) / dpr)
+                        ly = int((y - origin.y) / dpr)
+                        if self._is_titlebar_drag_pos(lx, ly):
+                            return True, 2
+                    return False, 0
+
                 if self._wake_msg_id and msg.message == self._wake_msg_id:
                     QTimer.singleShot(0, self._restore_from_tray)
                     return True, 0
@@ -808,7 +1005,12 @@ class MainWindow(QMainWindow):
     def showEvent(self, event) -> None:
         super().showEvent(event)
         hwnd = int(self.winId())
-        apply_windows_titlebar_theme(hwnd, self._theme.is_dark)
+        self._ensure_frameless_win32()
+        if not self._initial_geom_applied:
+            self._initial_geom_applied = True
+            self._apply_win32_initial_geometry()
+            QTimer.singleShot(0, self._apply_win32_initial_geometry)
+        apply_windows_border_color(hwnd, self._theme.border)
         allow_windows_wake_message(hwnd, self._wake_msg_id)
         if (
             self._needs_full_initial_sync
@@ -828,6 +1030,7 @@ class MainWindow(QMainWindow):
     def changeEvent(self, event) -> None:
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange:
+            self.title_bar.set_maximized(self.isMaximized())
             self._update_live_timer_state(trigger_now=not self.isMinimized(), force_full_sync=True)
         elif event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
             self._hw_ctrl.refresh_power_lock_state(force=True)
@@ -842,9 +1045,10 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
 
-        if not self._registry_cleared and not self.isMaximized() and not self.isMinimized():
+        if not self.isMaximized() and not self.isMinimized():
             self._save_setting("win_width", self.width())
             self._save_setting("win_height", self.height())
+            self._save_setting("win_geom_v2", True)
 
         if (
             not self._force_quit
@@ -927,7 +1131,7 @@ class MainWindow(QMainWindow):
             return
         sec = max(0, min(300, int(seconds)))
         self._page_refresh_intervals[page_key] = sec
-        self._save_setting(f"refresh_interval_{page_key}", sec, user_action=True)
+        self._save_setting(f"refresh_interval_{page_key}", sec)
 
         page_name = self._t(f"refresh_{page_key}_lbl")
         if sec <= 0:
@@ -995,8 +1199,6 @@ class MainWindow(QMainWindow):
         title: str,
         message: str,
         danger: bool = False,
-        checkbox_text: str | None = None,
-        checkbox_checked: bool = False,
     ) -> tuple[bool, bool]:
         dlg = ModernDialog(
             parent=self,
@@ -1007,12 +1209,7 @@ class MainWindow(QMainWindow):
             confirm_text=self._t("dlg_confirm"),
             cancel_text=self._t("dlg_cancel"),
             danger=danger,
-            checkbox_text=checkbox_text,
         )
-        if checkbox_text and checkbox_checked:
-            cb = dlg.findChild(QCheckBox)
-            if cb is not None:
-                cb.setChecked(True)
         return dlg.run()
 
     # ==================== 主题与语言热切换 ====================
@@ -1029,9 +1226,25 @@ class MainWindow(QMainWindow):
 
     def _apply_theme(self, theme_mode: str, save: bool = True) -> None:
         self._theme_mode = theme_mode if theme_mode in ("auto", "dark", "light") else "dark"
-        self._theme = self._resolve_palette(self._theme_mode)
+        new_palette = self._resolve_palette(self._theme_mode)
+        palette_changed = (not self._theme_initialized) or (new_palette.name != self._theme.name)
+        self._theme = new_palette
+        self._theme_initialized = True
         if save:
-            self._save_setting("theme", self._theme_mode, user_action=True)
+            self._save_setting("theme", self._theme_mode)
+
+        for btn, mode in (
+            (self.btn_theme_auto, "auto"),
+            (self.btn_theme_dark, "dark"),
+            (self.btn_theme_light, "light"),
+        ):
+            btn.blockSignals(True)
+            btn.setChecked(self._theme_mode == mode)
+            btn.blockSignals(False)
+
+        if not palette_changed:
+            self._refresh_nav_icons()
+            return
 
         self.setUpdatesEnabled(False)
         try:
@@ -1039,21 +1252,6 @@ class MainWindow(QMainWindow):
             app = QApplication.instance()
             if isinstance(app, QApplication):
                 app.setStyleSheet(build_stylesheet(self._theme, self._font_family))
-
-            for btn, mode in (
-                (self.btn_theme_auto, "auto"),
-                (self.btn_theme_dark, "dark"),
-                (self.btn_theme_light, "light"),
-            ):
-                btn.blockSignals(True)
-                btn.setChecked(self._theme_mode == mode)
-                btn.blockSignals(False)
-
-            use_elevation = not self._theme.is_dark
-            for card in self.findChildren(SurfaceCard):
-                card.set_elevation(use_elevation)
-            for card in self.findChildren(OptionCard):
-                card.set_elevation(use_elevation)
 
             self.battery_page.apply_theme(self._theme, self._font_family)
             self.thermal_page.refresh_rich_texts(self._theme)
@@ -1063,13 +1261,14 @@ class MainWindow(QMainWindow):
                 self._t("missing_cli_desc", em=self._theme.text_primary, warn=self._theme.warn_soft_text)
             )
 
+            self.title_bar.apply_theme(self._theme)
             self._refresh_nav_icons()
             self._update_env_pill()
             self._update_busy_indicator()
             self._priv_ctrl.apply_ui()
 
             if self.isVisible():
-                apply_windows_titlebar_theme(int(self.winId()), self._theme.is_dark)
+                apply_windows_border_color(int(self.winId()), self._theme.border)
         finally:
             self.setUpdatesEnabled(True)
             self.update()
@@ -1078,7 +1277,7 @@ class MainWindow(QMainWindow):
         self._lang = lang if lang in SUPPORTED_LANGUAGES else "zh"
         self.runner.lang = self._lang
         if save:
-            self._save_setting("language", self._lang, user_action=True)
+            self._save_setting("language", self._lang)
 
         self.setWindowTitle(self._t("app_title"))
 
@@ -1304,7 +1503,6 @@ class MainWindow(QMainWindow):
         if not chosen:
             return
 
-        admin_now, task_ok, path_valid, auto_ok = self._priv_ctrl.priv_state
         local_ver = getattr(self._upd_ctrl, "_local_version", None) or "unknown"
         lines = [
             "=== Lecoo Control Center Diagnostic Report ===",
@@ -1316,7 +1514,7 @@ class MainWindow(QMainWindow):
             f"Language / Theme        : {self._lang} / {self._theme_mode} (active={self._theme.name})",
             f"Dry Run / Advanced Mode : {self._dry_run} / {self._advanced_mode} (keepalive={self._adv_keepalive})",
             f"Telemetry Disabled Flag : {self._telemetry_disabled}",
-            f"Privileges              : admin={admin_now}, task={task_ok}, path_valid={path_valid}, autostart={auto_ok}",
+            f"Autostart Enabled       : {self._priv_ctrl.autostart_enabled}",
             f"Daemon Service Status   : {self._priv_ctrl.daemon_status}",
             f"CLI Configured / Found  : {self.runner.executable} -> {self.runner.resolved_path or 'NOT FOUND'}",
             f"Local Core Version      : {local_ver}",
@@ -1406,8 +1604,7 @@ class MainWindow(QMainWindow):
             self.settings_page.custom_cli_cb.blockSignals(False)
             self.settings_page._sync_cli_custom_state()
             self.settings_page.cli_edit.setText(cleaned)
-            self.settings_page.cli_edit.setText(cleaned)
-            self._save_setting("cli_path", cleaned, user_action=True)
+            self._save_setting("cli_path", cleaned)
             self._detect_environment(manual=True)
             if self._cli_found:
                 self._refresh_all()
@@ -1415,7 +1612,7 @@ class MainWindow(QMainWindow):
     def _on_cli_path_edited(self, raw_text: str) -> None:
         path = clean_executable_input(raw_text)
         self.settings_page.cli_edit.setText(path)
-        self._save_setting("cli_path", path, user_action=True)
+        self._save_setting("cli_path", path)
         self._detect_environment(manual=True)
         if self._cli_found:
             self._refresh_all()
@@ -1436,7 +1633,7 @@ class MainWindow(QMainWindow):
             if fallback_path:
                 found_path = fallback_path
                 self.settings_page.cli_edit.setText("lecoo-ctrl")
-                self._save_setting("cli_path", "lecoo-ctrl", user_action=True)
+                self._save_setting("cli_path", "lecoo-ctrl")
 
         self._cli_found = bool(found_path)
         if self.settings_page.custom_cli_cb.isChecked():
@@ -1464,7 +1661,7 @@ class MainWindow(QMainWindow):
             self._switch_page(4)
             return
 
-        if self._cli_found and is_windows_admin():
+        if self._cli_found:
             now = time.monotonic()
             if (now - self._easter_egg_last_mono) <= TELEMETRY_EASTER_EGG_WINDOW_SEC:
                 self._easter_egg_clicks += 1
@@ -1479,27 +1676,20 @@ class MainWindow(QMainWindow):
             return
 
         self._easter_egg_clicks = 0
-        if self._cli_found and not is_windows_admin():
-            self._jump_to_settings_section("privilege")
-        elif not self._cli_found:
-            self._jump_to_settings_section("cli")
+        self._jump_to_cli_settings()
 
-    def _jump_to_settings_section(self, section: str) -> None:
+    def _jump_to_cli_settings(self) -> None:
         self._switch_page(3)
-        QTimer.singleShot(40, lambda s=section: self._scroll_and_pulse_settings(s))
+        QTimer.singleShot(40, self._scroll_and_pulse_cli_settings)
 
-    def _scroll_and_pulse_settings(self, section: str) -> None:
+    def _scroll_and_pulse_cli_settings(self) -> None:
         if self.pages.currentIndex() != 3:
             return
-        if section == "privilege":
-            card = self.settings_page.priv_card
-            btn = self.settings_page.btn_acquire_admin
+        card = self.settings_page.cfg_card
+        if self.settings_page.custom_cli_cb.isChecked():
+            btn = self.settings_page.btn_browse_cli
         else:
-            card = self.settings_page.cfg_card
-            if self.settings_page.custom_cli_cb.isChecked():
-                btn = self.settings_page.btn_browse_cli
-            else:
-                btn = self.settings_page.btn_detect
+            btn = self.settings_page.btn_detect
 
         self._settings_scroll.ensureWidgetVisible(card, 0, 36)
         self.settings_page.pulse_button(btn, self._theme.accent)
@@ -1515,21 +1705,15 @@ class MainWindow(QMainWindow):
             clickable = True
             tooltip = self._t("env_tip_dry_run")
         elif self._cli_found:
-            if is_windows_admin():
-                self.env_pill.setText(self._t("env_connected_admin"))
-                bg, bd, fg = t.eco_soft_bg, t.eco_soft_border, t.eco_soft_text
-            else:
-                self.env_pill.setText(self._t("env_connected_user"))
-                bg, bd, fg = t.warn_soft_bg, t.warn_soft_border, t.warn_soft_text
-                clickable = True
-                tooltip = self._t("env_tip_user")
+            self.env_pill.setText(self._t("env_connected"))
+            bg, bd, fg = t.eco_soft_bg, t.eco_soft_border, t.eco_soft_text
         else:
             self.env_pill.setText(self._t("env_not_found"))
             bg, bd, fg = t.danger_bg, t.danger_border, t.danger_text
             clickable = True
             tooltip = self._t("env_tip_not_found")
 
-        if not (self._cli_found and not self._dry_run and is_windows_admin()):
+        if not (self._cli_found and not self._dry_run):
             self._easter_egg_clicks = 0
 
         self.env_pill.setCursor(

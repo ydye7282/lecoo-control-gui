@@ -58,7 +58,7 @@ class ThermalPage(QWidget):
         layout.addLayout(header)
 
         # ---- 卡片 1：实时监测（高频刷新容器关闭软渲染投影，避免浅色主题卡顿）----
-        sensor_card = SurfaceCard(elevated=False)
+        sensor_card = SurfaceCard()
         sensor_card.setProperty("sensorCard", True)
         sv = QVBoxLayout(sensor_card)
         sv.setContentsMargins(20, 16, 20, 16)
@@ -124,7 +124,7 @@ class ThermalPage(QWidget):
         layout.addWidget(power_card)
 
         # ---- 卡片 3：独立风扇控制（包含滑块高频重绘，关闭软渲染投影保证拖动丝滑）----
-        fan_ctrl = SurfaceCard(elevated=False)
+        fan_ctrl = SurfaceCard()
         fc_v = QVBoxLayout(fan_ctrl)
         fc_v.setContentsMargins(20, 16, 20, 16)
         fc_v.setSpacing(12)

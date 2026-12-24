@@ -1,12 +1,14 @@
 #define MyAppName "Lecoo Control Center"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "ydye7282"
 #define MyAppExeName "LecooControlCenter.exe"
 
-; 来自 core/autostart.py 的准确常量（刻意保留底层服务 LecooControlDaemon 不做清理）
+; 卸载时清理当前用户自启注册表项及历史旧版（v1.0/v1.1）遗留计划任务（刻意保留底层服务 LecooControlDaemon）
 #define TaskLaunch "LecooControlCenter_Launch"
 #define TaskAutoStart "LecooControlCenter_AutoStart"
 #define TaskLegacy "LecooControlCenter"
+#define RunRegPath "Software\Microsoft\Windows\CurrentVersion\Run"
+#define RunValueName "LecooControlCenter"
 #define AppSettingsRegPath "Software\LecooControlGUI"
 
 [Setup]
@@ -23,7 +25,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 UsePreviousPrivileges=yes
 OutputDir=release
 OutputBaseFilename=LCC-GUI-v{#MyAppVersion}-Windows-Setup
-SetupIconFile=assets\app.ico
+SetupIconFile=assets\icons\app.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/ultra64
 SolidCompression=yes
@@ -154,6 +156,12 @@ begin
   DeleteFile(AddBackslash(Dir) + 'Lecoo Control Center (Admin).lnk');
 end;
 
+procedure CleanupAutostartRunEntry();
+begin
+  if RegValueExists(HKCU, '{#RunRegPath}', '{#RunValueName}') then
+    RegDeleteValue(HKCU, '{#RunRegPath}', '{#RunValueName}');
+end;
+
 procedure CleanupDesktopShortcuts();
 begin
   DeleteDesktopShortcutsInDir(ExpandConstant('{userdesktop}'));
@@ -263,6 +271,7 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     StopRunningApp();
+    CleanupAutostartRunEntry();
     CleanupScheduledTasks();
     CleanupDesktopShortcuts();
     CleanupUserSettings();

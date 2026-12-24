@@ -60,6 +60,7 @@ DOCS_TO_BUNDLE = (
     "THIRD_PARTY_NOTICES.md",
     "README.md",
     "README_EN.md",
+    "README_RU.md",
 )
 
 
@@ -174,7 +175,7 @@ def main() -> None:
         return
 
     _app = QGuiApplication(sys.argv)
-    ico_path = export_ico(ROOT_DIR / "assets" / "app.ico")
+    ico_path = export_ico(ROOT_DIR / "assets" / "icons" / "app.ico")
     version_file = write_windows_version_file(BUILD_DIR / "version_info.txt")
     print(f"[1/4] 已生成应用图标: {ico_path}")
     print(f"      已生成版本信息: {version_file} (v{APP_VERSION})")
@@ -198,11 +199,11 @@ def main() -> None:
     for mod in EXCLUDED_MODULES:
         cmd.append(f"--exclude-module={mod}")
 
-    font_dir = ROOT_DIR / "HarmonyOS_Sans_SC"
+    font_dir = ROOT_DIR / "assets" / "fonts"
     if font_dir.is_dir():
         font_files = select_essential_font_files(font_dir)
         for f in font_files:
-            cmd.append(f"--add-data={f}{os.pathsep}HarmonyOS_Sans_SC")
+            cmd.append(f"--add-data={f}{os.pathsep}assets/fonts")
         license_files = [
             p
             for p in font_dir.rglob("*")
@@ -210,7 +211,7 @@ def main() -> None:
             and any(k in p.name.lower() for k in ("license", "notice", "readme", "许可", "协议"))
         ]
         for lf in license_files:
-            cmd.append(f"--add-data={lf}{os.pathsep}HarmonyOS_Sans_SC")
+            cmd.append(f"--add-data={lf}{os.pathsep}assets/fonts")
         print(f"      已精简打包字体 ({len(font_files)} 个) + 协议文件 ({len(license_files)} 个)")
 
     cmd.append(str(ROOT_DIR / "main.py"))

@@ -282,7 +282,7 @@ class UpdateController(QObject):
             last_ts = float(w._settings.value("last_update_check_ts", 0.0) or 0.0)
         except (TypeError, ValueError):
             last_ts = 0.0
-        if should_auto_check(enabled, fkey, last_ts, is_startup=is_startup):
+        if should_auto_check(enabled, fkey, last_ts):
             self._next_auto_check_mono = now_mono + _AUTO_UPDATE_BACKOFF_SECS[0]
             self.start_update_check(silent=True)
 

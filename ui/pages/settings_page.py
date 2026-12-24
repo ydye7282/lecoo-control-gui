@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QEasingCurve, QEvent, Qt, QVariantAnimation, Signal
+from PySide6.QtCore import QEasingCurve, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
@@ -20,11 +20,11 @@ from PySide6.QtWidgets import (
 
 from core.i18n import UPDATE_INTERVAL_OPTIONS, tr
 from core.updater import DEFAULT_MIRRORS, DEFAULT_UPDATE_FREQ
-from ui.styles import ThemePalette
 from ui.widgets import ModernCheckBox, ModernComboBox, SurfaceCard
+from core.version import APP_VERSION
 
 class SettingsPage(QWidget):
-    """设置与更新页面：内核更新、权限/启动/托盘、供电场景联动、按页自动刷新、CLI 路径配置。"""
+    """设置与更新页面：内核更新、开机自启与托盘、按页自动刷新、CLI 路径配置。"""
 
     language_selected = Signal(str)
     check_update_requested = Signal()
@@ -37,9 +37,6 @@ class SettingsPage(QWidget):
     update_freq_changed = Signal(str)
     mirror_toggled = Signal(bool)
     mirror_url_changed = Signal(str)
-    acquire_admin_requested = Signal()
-    revoke_admin_requested = Signal()
-    create_shortcut_requested = Signal()
     autostart_toggled = Signal(bool)
     start_minimized_toggled = Signal(bool)
     minimize_to_tray_toggled = Signal(bool)
@@ -66,8 +63,6 @@ class SettingsPage(QWidget):
         self._lang = "zh"
         self._pulse_anim: QVariantAnimation | None = None
         self._pulse_target: QWidget | None = None
-        self._priv_busy = False
-        self._can_revoke_admin = False
         self._kernel_busy = False
         self._can_uninstall_kernel = False
         self._download_btn_visible = False
@@ -75,7 +70,7 @@ class SettingsPage(QWidget):
         self._last_emitted_mirror = (mirror_url or DEFAULT_MIRRORS[0]).strip()
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(28, 22, 28, 22)
+        layout.setContentsMargins(28, 22, 28, 10)
         layout.setSpacing(16)
 
         # ---- 顶栏 + 右上角中英文切换 ----
@@ -120,7 +115,7 @@ class SettingsPage(QWidget):
         layout.addLayout(header)
 
         # ---- 卡片 1：lecoo-control 内核与更新（含进度条动态更新，关闭软渲染投影）----
-        upd_card = SurfaceCard(elevated=False)
+        upd_card = SurfaceCard()
         uv = QVBoxLayout(upd_card)
         uv.setContentsMargins(20, 16, 20, 16)
         uv.setSpacing(11)
@@ -262,59 +257,18 @@ class SettingsPage(QWidget):
         mirror_row.addWidget(self.mirror_combo, 1)
         uv.addLayout(mirror_row)
 
-        layout.addWidget(upd_card)
-
-        # ---- 卡片 2：权限、启动与托盘（统一左对齐 + 细竖分隔线）----
-        self.priv_card = SurfaceCard()
-        pv = QVBoxLayout(self.priv_card)
-        pv.setContentsMargins(20, 16, 20, 16)
-        pv.setSpacing(11)
-
-        priv_hdr = QHBoxLayout()
-        priv_hdr.setSpacing(8)
-        self.card_priv_lbl = QLabel("")
-        self.card_priv_lbl.setProperty("sectionTitle", True)
-        self.priv_runtime_pill = QLabel("")
-        self.priv_task_pill = QLabel("")
-        priv_hdr.addWidget(self.card_priv_lbl)
-        priv_hdr.addStretch()
-        priv_hdr.addWidget(self.priv_runtime_pill)
-        priv_hdr.addWidget(self.priv_task_pill)
-        pv.addLayout(priv_hdr)
-
-        self.priv_desc_lbl = QLabel("")
-        self.priv_desc_lbl.setProperty("muted", True)
-        self.priv_desc_lbl.setWordWrap(True)
-        pv.addWidget(self.priv_desc_lbl)
-
-        priv_btns = QHBoxLayout()
-        priv_btns.setSpacing(10)
-
-        self.btn_acquire_admin = QPushButton("")
-        self.btn_acquire_admin.setProperty("primary", True)
-        self.btn_acquire_admin.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_acquire_admin.clicked.connect(self.acquire_admin_requested.emit)
-
-        self.btn_revoke_admin = QPushButton("")
-        self.btn_revoke_admin.setProperty("danger", True)
-        self.btn_revoke_admin.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_revoke_admin.clicked.connect(self.revoke_admin_requested.emit)
-
-        self.btn_create_shortcut = QPushButton("")
-        self.btn_create_shortcut.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_create_shortcut.clicked.connect(self.create_shortcut_requested.emit)
-
-        priv_btns.addWidget(self.btn_acquire_admin)
-        priv_btns.addWidget(self.btn_revoke_admin)
-        priv_btns.addWidget(self.btn_create_shortcut)
-        priv_btns.addStretch()
-        pv.addLayout(priv_btns)
+        h_div = QFrame()
+        h_div.setFixedHeight(1)
+        h_div.setStyleSheet("background-color: rgba(128, 128, 128, 0.22); border: none;")
+        uv.addSpacing(2)
+        uv.addWidget(h_div)
+        uv.addSpacing(2)
 
         startup_row = QHBoxLayout()
         startup_row.setSpacing(16)
 
         self.autostart_cb = ModernCheckBox("")
-        self.autostart_cb.clicked.connect(self.autostart_toggled.emit)
+        self.autostart_cb.toggled.connect(lambda checked: self.autostart_toggled.emit(bool(checked)))
 
         self.start_minimized_cb = ModernCheckBox("")
         self.start_minimized_cb.setChecked(start_minimized)
@@ -328,14 +282,19 @@ class SettingsPage(QWidget):
         self.minimize_to_tray_cb.setChecked(minimize_to_tray)
         self.minimize_to_tray_cb.toggled.connect(self.minimize_to_tray_toggled.emit)
 
+        self.gui_ver_badge = QLabel(f"GUI v{str(APP_VERSION).lstrip('v')}")
+        self.gui_ver_badge.setObjectName("guiVerBadge")
+        self.gui_ver_badge.setProperty("badge", True)
+        self.gui_ver_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        startup_row.addWidget(self.gui_ver_badge, alignment=Qt.AlignmentFlag.AlignVCenter)
         startup_row.addWidget(self.autostart_cb)
         startup_row.addWidget(self.start_minimized_cb)
         startup_row.addWidget(v_div)
         startup_row.addWidget(self.minimize_to_tray_cb)
         startup_row.addStretch()
-        pv.addLayout(startup_row)
+        uv.addLayout(startup_row)
 
-        layout.addWidget(self.priv_card)
+        layout.addWidget(upd_card)
 
         # ---- 卡片 3：页面自动刷新（三列三层微结构卡片：标题 / 当前状态 / 输入 + 确认）----
         refresh_card = SurfaceCard()
@@ -494,13 +453,18 @@ class SettingsPage(QWidget):
         self.cli_custom_warn_lbl.setWordWrap(True)
         cv.addWidget(self.cli_custom_warn_lbl)
 
-        layout.addWidget(self.cfg_card)
         self._sync_cli_custom_state()
 
         self.font_credit_lbl = QLabel("")
         self.font_credit_lbl.setProperty("creditText", True)
         self.font_credit_lbl.setWordWrap(True)
-        layout.addWidget(self.font_credit_lbl)
+
+        bottom_group = QVBoxLayout()
+        bottom_group.setContentsMargins(0, 0, 0, 0)
+        bottom_group.setSpacing(6)
+        bottom_group.addWidget(self.cfg_card)
+        bottom_group.addWidget(self.font_credit_lbl)
+        layout.addLayout(bottom_group)
         layout.addStretch()
 
     def _emit_mirror_url_if_changed(self, *_args) -> None:
@@ -589,16 +553,6 @@ class SettingsPage(QWidget):
         self.btn_download_asset.setEnabled(enabled)
         self.btn_install_now.setEnabled(enabled)
         self.btn_uninstall_kernel.setEnabled(enabled and self._can_uninstall_kernel)
-
-    def set_privilege_busy(self, busy: bool) -> None:
-        """后台执行 UAC/计划任务/快捷方式操作时临时锁定相关控件，防止重复点击。"""
-        self._priv_busy = busy
-        enabled = not busy
-        self.btn_acquire_admin.setEnabled(enabled)
-        self.btn_revoke_admin.setEnabled(enabled and self._can_revoke_admin)
-        self.btn_create_shortcut.setEnabled(enabled)
-        self.autostart_cb.setEnabled(enabled)
-        self.start_minimized_cb.setEnabled(enabled)
 
     def _on_auto_update_toggled(self, checked: bool) -> None:
         self.update_freq_combo.setEnabled(checked)
@@ -744,9 +698,6 @@ class SettingsPage(QWidget):
         if self.mirror_combo.lineEdit():
             self.mirror_combo.lineEdit().setPlaceholderText(tr(lang, "mirror_placeholder"))
 
-        self.card_priv_lbl.setText(tr(lang, "card_priv"))
-        self.priv_desc_lbl.setText(tr(lang, "priv_desc"))
-        self.btn_revoke_admin.setText(tr(lang, "btn_revoke_admin"))
         self.autostart_cb.setText(tr(lang, "cb_autostart"))
         self.start_minimized_cb.setText(tr(lang, "cb_start_minimized"))
         self.minimize_to_tray_cb.setText(tr(lang, "cb_min_tray"))
@@ -771,49 +722,7 @@ class SettingsPage(QWidget):
         self._sync_cli_custom_state()
         self.font_credit_lbl.setText(tr(lang, "font_credit"))
 
-    def update_privilege_display(
-        self,
-        admin_now: bool,
-        task_ok: bool,
-        path_valid: bool,
-        auto_ok: bool,
-        theme: ThemePalette,
-    ) -> None:
-        self.priv_runtime_pill.setText(
-            tr(self._lang, "priv_runtime_admin" if admin_now else "priv_runtime_user")
-        )
-        if admin_now:
-            bg1, bd1, fg1 = theme.eco_soft_bg, theme.eco_soft_border, theme.eco_soft_text
-        else:
-            bg1, bd1, fg1 = theme.warn_soft_bg, theme.warn_soft_border, theme.warn_soft_text
-        self.priv_runtime_pill.setStyleSheet(
-            f"background-color: {bg1}; color: {fg1}; border: 1px solid {bd1}; "
-            f"border-radius: 7px; padding: 3px 10px; font-size: 8.5pt; font-weight: 500;"
-        )
-
-        if task_ok and path_valid:
-            self.priv_task_pill.setText(tr(self._lang, "priv_task_yes"))
-            bg2, bd2, fg2 = theme.eco_soft_bg, theme.eco_soft_border, theme.eco_soft_text
-            self.btn_acquire_admin.setText(tr(self._lang, "btn_redeploy_admin"))
-            self.btn_create_shortcut.setText(tr(self._lang, "btn_create_shortcut"))
-        elif task_ok and not path_valid:
-            self.priv_task_pill.setText(tr(self._lang, "priv_task_moved"))
-            bg2, bd2, fg2 = theme.warn_soft_bg, theme.warn_soft_border, theme.warn_soft_text
-            self.btn_acquire_admin.setText(tr(self._lang, "btn_redeploy_admin"))
-            self.btn_create_shortcut.setText(tr(self._lang, "btn_create_shortcut_std"))
-        else:
-            self.priv_task_pill.setText(tr(self._lang, "priv_task_no"))
-            bg2, bd2, fg2 = theme.badge_bg, theme.border, theme.badge_text
-            self.btn_acquire_admin.setText(tr(self._lang, "btn_acquire_admin"))
-            self.btn_create_shortcut.setText(tr(self._lang, "btn_create_shortcut_std"))
-
-        self.priv_task_pill.setStyleSheet(
-            f"background-color: {bg2}; color: {fg2}; border: 1px solid {bd2}; "
-            f"border-radius: 7px; padding: 3px 10px; font-size: 8.5pt; font-weight: 500;"
-        )
-
-        self._can_revoke_admin = task_ok or auto_ok
-        self.btn_revoke_admin.setEnabled((not self._priv_busy) and self._can_revoke_admin)
+    def set_autostart_checked(self, enabled: bool) -> None:
         self.autostart_cb.blockSignals(True)
-        self.autostart_cb.setChecked(auto_ok)
+        self.autostart_cb.setChecked(enabled)
         self.autostart_cb.blockSignals(False)

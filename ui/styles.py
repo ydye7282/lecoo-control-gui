@@ -99,7 +99,7 @@ DARK_THEME = ThemePalette(
     danger_border="#662E38",
     danger_text="#F09BA8",
     ring_track="#252731",
-    scrollbar="#30323F",
+    scrollbar="#3E4252",
     btn_bg="#21232B",
     btn_hover="#292C36",
     btn_pressed="#191B21",
@@ -146,7 +146,7 @@ LIGHT_THEME = ThemePalette(
     danger_border="#E7B4BE",
     danger_text="#B22E44",
     ring_track="#E5E8F0",
-    scrollbar="#C7CDDC",
+    scrollbar="#BCC3D4",
     btn_bg="#FFFFFF",
     btn_hover="#F4F6FA",
     btn_pressed="#EAEEF5",
@@ -216,13 +216,6 @@ QFrame[vDivider="true"] {{
     margin: 2px 4px;
 }}
 
-QFrame[hDivider="true"] {{
-    background-color: {t.border_subtle};
-    max-height: 1px;
-    min-height: 1px;
-    margin: 0px 14px;
-}}
-
 QPushButton[navBtn="true"] {{
     background-color: transparent;
     color: {t.text_secondary};
@@ -244,6 +237,12 @@ QPushButton[navBtn="true"]:checked {{
     color: {t.nav_active_text};
     border: 1px solid {t.border};
     font-weight: 500;
+}}
+
+/* 自定义极简无边框顶栏 */
+QFrame#customTitleBar {{
+    background: transparent;
+    border: none;
 }}
 
 /* 未检测到 lecoo-control 顶部安装引导横幅 */
@@ -297,31 +296,6 @@ QSpinBox[compactSpin="true"] {{
     padding: 3px 6px;
     border-radius: 7px;
     font-size: 9pt;
-}}
-
-QPushButton[compactSegment="true"] {{
-    background-color: transparent;
-    color: {t.text_muted};
-    border: none;
-    border-radius: 6px;
-    padding: 4px 10px;
-    font-size: 8.5pt;
-    font-weight: 400;
-}}
-
-QPushButton[compactSegment="true"]:hover {{
-    color: {t.text_primary};
-}}
-
-QPushButton[compactSegment="true"]:checked {{
-    background-color: {t.bg_card};
-    color: {t.text_primary};
-    font-weight: 500;
-}}
-
-QPushButton[compactSegment="true"]:disabled {{
-    color: {t.text_muted};
-    background-color: transparent;
 }}
 
 /* 页面文字层级 */
@@ -528,16 +502,15 @@ QLabel[badge="true"] {{
     font-weight: 500;
 }}
 
+QLabel#guiVerBadge {{
+    padding: 1px 8px 2px 8px;
+    margin-bottom: 1px;
+}}
+
 QLabel[badge="true"][selected="true"] {{
     background-color: {t.badge_selected_bg};
     color: {t.badge_selected_text};
     font-weight: 500;
-}}
-
-QLabel[metricValue="true"] {{
-    font-size: 19pt;
-    font-weight: 700;
-    color: {t.text_primary};
 }}
 
 QLabel[pill="true"] {{
@@ -817,6 +790,10 @@ QCheckBox::indicator:checked {{
 }}
 
 /* 自定义平滑弹窗 */
+QDialog[framelessDlg="true"] {{
+    background-color: {t.bg_card};
+    border: 1px solid {t.border_hover};
+}}
 QLabel[dlgTitle="true"] {{
     font-size: 11.5pt;
     font-weight: 700;
@@ -860,20 +837,73 @@ QFrame#statusBarFrame {{
 }}
 
 /* 滚动条 */
+QAbstractScrollArea::corner {{
+    background: transparent;
+    border: none;
+}}
+
 QScrollBar:vertical {{
     background: transparent;
     width: 7px;
-    margin: 2px;
+    margin: 1px;
+    border: none;
 }}
 
 QScrollBar::handle:vertical {{
     background: {t.scrollbar};
-    border-radius: 3px;
-    min-height: 24px;
+    border-radius: 2px;
+    min-height: 28px;
+}}
+
+QScrollBar::handle:vertical:hover {{
+    background: {t.text_muted};
+}}
+
+QScrollBar::handle:vertical:pressed {{
+    background: {t.text_secondary};
 }}
 
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
     height: 0px;
+    background: none;
+    border: none;
+}}
+
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+    background: transparent;
+    border: none;
+}}
+
+QScrollBar:horizontal {{
+    background: transparent;
+    height: 7px;
+    margin: 1px;
+    border: none;
+}}
+
+QScrollBar::handle:horizontal {{
+    background: {t.scrollbar};
+    border-radius: 2px;
+    min-width: 28px;
+}}
+
+QScrollBar::handle:horizontal:hover {{
+    background: {t.text_muted};
+}}
+
+QScrollBar::handle:horizontal:pressed {{
+    background: {t.text_secondary};
+}}
+
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
+    width: 0px;
+    background: none;
+    border: none;
+}}
+
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
+    background: transparent;
+    border: none;
 }}
 
 /* 系统托盘右键菜单 */
